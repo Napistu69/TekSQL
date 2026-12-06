@@ -23,5 +23,9 @@ First working version.
 - Logo: a magnifying glass with an emerald iris, hand-drawn as an SVG, with PNG and Windows `.ico` exports.
 - Automated tests, including a check that the database file is byte-for-byte unchanged after use.
 
+### Fixed during the first Windows check
+- The Windows build script now copies LICENSE, CHANGELOG and README into the work folder, so the version and licence tests pass there.
+- The arrow-key GUI test now waits for Windows to deliver generated key events (the app itself was already fine).
+
 ### Not yet
 - Search by meaning (vector search). Planned for a later version.

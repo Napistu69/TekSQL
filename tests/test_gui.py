@@ -234,12 +234,18 @@ class OpenAndSearchTests(GuiCase):
         bbox = app.results.bbox(f"{line}.2")
         self.assertIsNotNone(bbox)
         app.results.event_generate("<Button-1>", x=bbox[0] + 2, y=bbox[1] + 2)
+        self.root.update()
         self.assertEqual(app.sel, 1)
+        # On Windows, generated key events are only delivered after update(); Linux often flushed them sooner.
+        app.results.focus_set()
         app.results.event_generate("<Down>")
+        self.root.update()
         self.assertEqual(app.sel, 2)
         app.results.event_generate("<Down>")
+        self.root.update()
         self.assertEqual(app.sel, 2)
         app.results.event_generate("<Up>")
+        self.root.update()
         self.assertEqual(app.sel, 1)
 
     def test_copy_buttons(self):

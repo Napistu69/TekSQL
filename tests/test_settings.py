@@ -158,6 +158,13 @@ class HonestyTests(unittest.TestCase):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
             self.assertIn(APP_VERSION, fh.read())
 
+    def test_windows_build_copies_the_docs_the_tests_need(self):
+        """build_windows.ps1 copies a work tree; LICENSE, CHANGELOG and README must go with it."""
+        with open(os.path.join(ROOT, "build_windows.ps1"), encoding="utf-8") as fh:
+            script = fh.read()
+        for name in ("LICENSE", "CHANGELOG.md", "README.md", "app.py", "oracle_viewer", "assets", "tests", "tools"):
+            self.assertIn('"' + name + '"', script, name)
+
     def test_licence_is_mit_with_tektribe_copyright(self):
         with open(os.path.join(ROOT, "LICENSE"), encoding="utf-8") as fh:
             text = fh.read()

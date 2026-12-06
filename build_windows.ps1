@@ -39,7 +39,8 @@ New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
 if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }   # only our own copy under BuildRoot
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 foreach ($item in @("app.py", "oracle_viewer", "assets", "tests", "tools", "tektribe_oracle_viewer.spec",
-                    "requirements.txt", "requirements-build.txt")) {
+                    "requirements.txt", "requirements-build.txt",
+                    "LICENSE", "CHANGELOG.md", "README.md")) {
   Copy-Item -Recurse -Force (Join-Path $Src $item) $Work
 }
 
