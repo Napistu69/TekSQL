@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Oracle Viewer logo: a magnifying glass with an emerald iris peering through the lens.
+     Hand-written vector (no image models). Colours follow the TekTribe emerald/gold palette.
+     tools/make_icon.py exports assets/icon.png and assets/icon.ico from this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="40%" cy="35%" r="85%">
+      <stop offset="0" stop-color="#10281E"/>
+      <stop offset="1" stop-color="#05120D"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#0B6B4F"/>
+      <stop offset="0.55" stop-color="#1FB88A"/>
+      <stop offset="0.86" stop-color="#3CE0B8"/>
+      <stop offset="1" stop-color="#0A3D2E"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F0C766"/>
+      <stop offset="0.5" stop-color="#D9A441"/>
+      <stop offset="1" stop-color="#9C6B22"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C98A1B"/>
+      <stop offset="1" stop-color="#7A4E14"/>
+    </linearGradient>
+    <clipPath id="lens"><circle cx="212" cy="212" r="132"/></clipPath>
+    <clipPath id="eye"><path d="M 84 212 Q 212 112 340 212 Q 212 312 84 212 Z"/></clipPath>
+  </defs>
+
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+
+  <!-- handle -->
+  <line x1="318" y1="318" x2="432" y2="432" stroke="url(#handle)" stroke-width="58" stroke-linecap="round"/>
+  <line x1="318" y1="318" x2="432" y2="432" stroke="#F0C766" stroke-opacity="0.35" stroke-width="10" stroke-linecap="round"
+        transform="translate(-9 -9)"/>
+  <line x1="344" y1="344" x2="362" y2="362" stroke="#140E04" stroke-opacity="0.45" stroke-width="62" stroke-linecap="butt"/>
+
+  <!-- lens glass -->
+  <circle cx="212" cy="212" r="132" fill="#0A1D15"/>
+  <g clip-path="url(#lens)">
+    <!-- the eye: pale almond, emerald iris, pupil -->
+    <path d="M 84 212 Q 212 112 340 212 Q 212 312 84 212 Z" fill="#DDF3EA"/>
+    <g clip-path="url(#eye)">
+      <circle cx="212" cy="212" r="78" fill="url(#iris)"/>
+      <circle cx="212" cy="212" r="78" fill="none" stroke="#06261C" stroke-width="7"/>
+      <!-- iris fibres -->
+      <g stroke="#06261C" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round">
+        <line x1="212" y1="150" x2="212" y2="170"/><line x1="212" y1="254" x2="212" y2="274"/>
+        <line x1="150" y1="212" x2="170" y2="212"/><line x1="254" y1="212" x2="274" y2="212"/>
+        <line x1="168" y1="168" x2="182" y2="182"/><line x1="256" y1="256" x2="242" y2="242"/>
+        <line x1="256" y1="168" x2="242" y2="182"/><line x1="168" y1="256" x2="182" y2="242"/>
+        <line x1="186" y1="154" x2="193" y2="171"/><line x1="238" y1="154" x2="231" y2="171"/>
+        <line x1="186" y1="270" x2="193" y2="253"/><line x1="238" y1="270" x2="231" y2="253"/>
+        <line x1="154" y1="186" x2="171" y2="193"/><line x1="154" y1="238" x2="171" y2="231"/>
+        <line x1="270" y1="186" x2="253" y2="193"/><line x1="270" y1="238" x2="253" y2="231"/>
+      </g>
+      <circle cx="212" cy="212" r="33" fill="#020A07"/>
+      <circle cx="190" cy="190" r="12" fill="#FFFFFF" fill-opacity="0.92"/>
+      <circle cx="232" cy="234" r="5" fill="#FFFFFF" fill-opacity="0.55"/>
+    </g>
+    <!-- upper lid line -->
+    <path d="M 84 212 Q 212 112 340 212" fill="none" stroke="#05120D" stroke-width="9" stroke-linecap="round"/>
+    <path d="M 84 212 Q 212 312 340 212" fill="none" stroke="#05120D" stroke-width="6" stroke-linecap="round"/>
+    <!-- glass glare -->
+    <path d="M 118 150 A 118 118 0 0 1 188 100" fill="none" stroke="#FFFFFF" stroke-opacity="0.38"
+          stroke-width="12" stroke-linecap="round"/>
+  </g>
+
+  <!-- gold rim -->
+  <circle cx="212" cy="212" r="140" fill="none" stroke="url(#gold)" stroke-width="22"/>
+  <circle cx="212" cy="212" r="128" fill="none" stroke="#140E04" stroke-opacity="0.35" stroke-width="3"/>
+</svg>

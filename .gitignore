@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+venv-*/
+env/
+
+# PyInstaller output
+build/
+dist/
+*.spec.bak
+
+# Local runtime state
+config.json
+diagnose.json
+
+# Screenshots of a real database stay private; the published ones live in docs/
+screenshots/
+
+# Test databases are generated, never committed
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
