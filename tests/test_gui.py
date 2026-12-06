@@ -233,19 +233,24 @@ class OpenAndSearchTests(GuiCase):
         self.root.update()
         bbox = app.results.bbox(f"{line}.2")
         self.assertIsNotNone(bbox)
-        app.results.event_generate("<Button-1>", x=bbox[0] + 2, y=bbox[1] + 2)
+        # After an earlier test has destroyed its window, Windows may not focus the new one by itself.
+        # Generated key events only reach the widget once it actually has focus.
+        self.root.lift()
+        self.root.focus_force()
+        app.results.focus_set()
         self.root.update()
+        app.results.event_generate("<Button-1>", x=bbox[0] + 2, y=bbox[1] + 2)
+        self.pump(80)
         self.assertEqual(app.sel, 1)
-        # On Windows, generated key events are only delivered after update(); Linux often flushed them sooner.
         app.results.focus_set()
         app.results.event_generate("<Down>")
-        self.root.update()
+        self.pump(80)
         self.assertEqual(app.sel, 2)
         app.results.event_generate("<Down>")
-        self.root.update()
+        self.pump(80)
         self.assertEqual(app.sel, 2)
         app.results.event_generate("<Up>")
-        self.root.update()
+        self.pump(80)
         self.assertEqual(app.sel, 1)
 
     def test_copy_buttons(self):
@@ -498,7 +503,11 @@ class MirrorGuiSmoke(GuiCase):
         self.assertGreater(app.page.total, 0)
         self.assertTrue(tagged(app.results, "hl"))
         self.assertEqual(len(app.page.hits), min(app.settings.page_size, app.page.total))
-        app.on_close()
+        # Close the database without destroying this test's window (that left the next
+        # Windows GUI test unable to take focus). The fixture window is torn down in _close.
+        if app.db is not None:
+            app.db.close()
+            app.db = None
         self.assertEqual(snapshot(MIRROR), before)
 
 
