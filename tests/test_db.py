@@ -20,8 +20,10 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 from make_fixture import build  # noqa: E402
-from oracle_viewer.oracle_db import (DOC_KEY, STANDARD_REL, Filter, MissingFileError, NotChromaError,  # noqa: E402
-                                     OracleDB, OracleDbError, find_chroma_db, highlight_spans, make_snippet, split_terms)
+from oracle_viewer.oracle_db import (DOC_KEY, STANDARD_REL, Filter, FoundDb, MissingFileError,  # noqa: E402
+                                     MultipleDatabasesError, NotChromaError, OracleDB, OracleDbError,
+                                     find_chroma_db, highlight_spans, inspect_chroma, make_snippet,
+                                     scan_for_chroma, skip_dir, split_terms)
 from oracle_viewer.describe import describe, details_text, ordered_fields  # noqa: E402
 
 MIRROR = os.environ.get(
@@ -174,7 +176,8 @@ class CountTests(FixtureCase):
         self.assertEqual((p.total, len(p.hits), p.first, p.last), (self.facts["total"], 10, 1, 10))
         self.assertTrue(p.has_next and not p.has_prev)
         last = self.db.search(offset=30, limit=10)
-        self.assertEqual((len(last.hits), last.first, last.last, last.has_next), (6, 31, 36, False))
+        remain = self.facts["total"] - 30
+        self.assertEqual((len(last.hits), last.first, last.last, last.has_next), (remain, 31, 30 + remain, False))
         ids = [h.row_id for h in self.db.search(limit=100).hits]
         self.assertEqual(len(ids), len(set(ids)))
         only = self.db.search(collection="agent_memory", limit=100)
@@ -406,6 +409,95 @@ class FindTests(unittest.TestCase):
     def test_picked_file_is_returned_as_is(self):
         p = self.touch("x", "chroma.sqlite3")
         self.assertEqual(find_chroma_db(p), p)
+
+
+
+class ScanTests(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="ov-scan-")
+        self.tmp = os.path.join(self.home, "tree")
+        os.makedirs(self.tmp)
+        self.fixture = os.path.join(self.home, "_seed.sqlite3")
+        build(self.fixture)
+
+    def tearDown(self):
+        shutil.rmtree(self.home, ignore_errors=True)
+
+    def place(self, *parts, src=None, name=None):
+        dest_dir = os.path.join(self.tmp, *parts)
+        os.makedirs(dest_dir, exist_ok=True)
+        dest = os.path.join(dest_dir, name or "chroma.sqlite3")
+        shutil.copy(src or self.fixture, dest)
+        return dest
+
+    def junk(self, *parts, name="notes.sqlite3"):
+        path = os.path.join(self.tmp, *parts, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        con = sqlite3.connect(path)
+        con.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)")
+        con.execute("INSERT INTO notes(body) VALUES ('not a chroma database')")
+        con.commit()
+        con.close()
+        return path
+
+    def test_scan_finds_nested_chroma_and_ignores_plain_sqlite(self):
+        nested = self.place("docs", "library", "deep", "chroma_db")
+        other = self.place("archive", "year-two", name="memory.sqlite3")
+        junk = self.junk("docs", "library")
+        dummy = os.path.join(self.tmp, "docs", "stray.sqlite3")
+        os.makedirs(os.path.dirname(dummy), exist_ok=True)
+        with open(dummy, "wb") as fh:
+            fh.write(b"x")
+        hits = scan_for_chroma(self.tmp)
+        paths = {os.path.abspath(h.path) for h in hits}
+        self.assertEqual(paths, {os.path.abspath(nested), os.path.abspath(other)})
+        self.assertNotIn(os.path.abspath(junk), paths)
+        self.assertNotIn(os.path.abspath(dummy), paths)
+        for h in hits:
+            self.assertTrue(h.collections)
+            names = [n for n, _c in h.collections]
+            self.assertIn("akashic_records", names)
+            self.assertIn("agent_memory", names)
+            self.assertGreater(h.total, 0)
+
+    def test_scan_skips_system_and_cache_dirs(self):
+        hidden = self.place("project", "node_modules", "pkg")
+        visible = self.place("project", "data")
+        hits = scan_for_chroma(os.path.join(self.tmp, "project"))
+        paths = {os.path.abspath(h.path) for h in hits}
+        self.assertEqual(paths, {os.path.abspath(visible)})
+        self.assertNotIn(os.path.abspath(hidden), paths)
+        self.assertTrue(skip_dir("node_modules"))
+        self.assertTrue(skip_dir(".git"))
+        self.assertFalse(skip_dir("Documents"))
+
+    def test_inspect_rejects_non_chroma(self):
+        self.assertIsNone(inspect_chroma(self.junk("plain")))
+        self.assertIsNotNone(inspect_chroma(self.fixture))
+
+    def test_open_folder_with_one_database(self):
+        path = self.place("only")
+        db = OracleDB.open(os.path.join(self.tmp, "only"))
+        try:
+            self.assertEqual(os.path.abspath(db.path), os.path.abspath(path))
+        finally:
+            db.close()
+
+    def test_open_folder_with_several_raises_picker_error(self):
+        a = self.place("bundle", "one")
+        b = self.place("bundle", "two")
+        with self.assertRaises(MultipleDatabasesError) as ctx:
+            OracleDB.open(os.path.join(self.tmp, "bundle"))
+        err = ctx.exception
+        found = {os.path.abspath(f.path) for f in err.found}
+        self.assertEqual(found, {os.path.abspath(a), os.path.abspath(b)})
+        self.assertIn("2 databases", str(err))
+
+    def test_scan_can_be_cancelled(self):
+        self.place("a")
+        self.place("b")
+        cancel = type("C", (), {"is_set": lambda self: True})()
+        self.assertEqual(scan_for_chroma(self.tmp, cancel=cancel), [])
 
 
 class TextHelperTests(unittest.TestCase):

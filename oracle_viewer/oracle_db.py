@@ -113,12 +113,171 @@ class SearchPage:
 
 
 # ------------------------------------------------------------------ finding and opening the file
-def find_chroma_db(folder: str, max_depth: int = 7) -> str | None:
-    """Locate chroma.sqlite3 under an Overseer folder (or any folder near it).
+class MultipleDatabasesError(OracleDbError):
+    """More than one Chroma database was found in a folder. .found holds the list."""
 
-    Order: the standard path under the folder, then a few shorter variants (in case the folder picked is
-    already deeper), then a bounded search for a file named exactly chroma.sqlite3. Other *.sqlite3 files
-    (strays, backups) are ignored on purpose.
+    def __init__(self, folder: str, found: list):
+        self.folder = folder
+        self.found = list(found)
+        n = len(self.found)
+        super().__init__(f"I found {n} databases in this folder:\n{folder}\n\n"
+                         "Pick one from the list, or use “Open database…” to choose the file yourself.")
+
+
+@dataclass
+class FoundDb:
+    """A Chroma database discovered by a folder scan (not an open connection)."""
+    path: str
+    collections: list = field(default_factory=list)   # [(name, count), ...]
+    mtime: float = 0.0
+    size: int = 0
+
+    @property
+    def total(self) -> int:
+        return sum(n for _name, n in self.collections)
+
+    @property
+    def collections_label(self) -> str:
+        if not self.collections:
+            return "(no collections)"
+        return ", ".join(f"{name} ({n:,})" for name, n in self.collections)
+
+
+# Directories the folder scan will not enter (compared case-insensitively). The folder the user picked
+# itself is always scanned, even if its name is in this set.
+SKIP_DIR_NAMES = frozenset(n.lower() for n in (
+    "node_modules", "__pycache__", ".git", ".hg", ".svn", ".bzr",
+    ".venv", "venv", "env", ".env", "site-packages",
+    ".tox", ".mypy_cache", ".pytest_cache", ".cache", ".npm", ".nuget", ".cargo",
+    "windows", "winsxs", "system32", "syswow64", "system volume information",
+    "$recycle.bin", "recycle.bin", "recycler", "recovery",
+    "program files", "program files (x86)", "programdata", "windows.old",
+    "$windows.~bt", "$windows.~ws",
+    "proc", "sys", "dev", "run", "boot", "lost+found",
+    "temporary internet files", "inetcache", "caches",
+))
+SCAN_DEPTH = 8
+SQLITE_SUFFIXES = (".sqlite3",)
+
+
+def skip_dir(name: str) -> bool:
+    n = (name or "").strip()
+    if not n or n in (".", ".."):
+        return True
+    if n.startswith(".") or n.lower() in SKIP_DIR_NAMES:
+        return True
+    return False
+
+
+def inspect_chroma(path: str) -> FoundDb | None:
+    """Open `path` read-only, and return a FoundDb if it is a Chroma database, else None.
+
+    Never writes, and always closes the connection. Returns None for missing, locked, or non-Chroma files.
+    """
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        db = OracleDB.open(path)
+    except OracleDbError:
+        return None
+    try:
+        try:
+            st = os.stat(db.path)
+            mtime, size = st.st_mtime, st.st_size
+        except OSError:
+            mtime, size = 0.0, 0
+        return FoundDb(path=db.path, collections=[(c.name, c.count) for c in db.collections],
+                       mtime=mtime, size=size)
+    finally:
+        db.close()
+
+
+def scan_for_chroma(folder: str, max_depth: int = SCAN_DEPTH, cancel=None, on_progress=None) -> list:
+    """Walk `folder` (bounded depth) and return every *.sqlite3 that is a Chroma database.
+
+    `cancel` is an optional object with an .is_set() method (a threading.Event). `on_progress` is
+    called as on_progress(dirs_seen, files_seen, current_path, already_found) from the scanning thread.
+    The user's starting folder is always entered; well-known system and cache directories under it are skipped.
+    Symlinks are not followed. Results are sorted: files named chroma.sqlite3 first, then by path depth, then name.
+    """
+    if not folder or not os.path.isdir(folder):
+        return []
+    found: list[FoundDb] = []
+    seen_files: set[str] = set()
+    root = Path(folder)
+    root_depth = len(root.parts)
+    dirs_seen = 0
+    files_seen = 0
+
+    def cancelled() -> bool:
+        return cancel is not None and getattr(cancel, "is_set", lambda: False)()
+
+    def progress(current: str) -> None:
+        if on_progress is not None:
+            on_progress(dirs_seen, files_seen, current, len(found))
+
+    def consider(path: str) -> None:
+        nonlocal files_seen
+        if cancelled():
+            return
+        key = os.path.normcase(os.path.abspath(path))
+        if key in seen_files:
+            return
+        seen_files.add(key)
+        files_seen += 1
+        progress(path)
+        hit = inspect_chroma(path)
+        if hit is not None:
+            found.append(hit)
+
+    # Prefer the well-known relative locations first, so a typical tree is identified quickly.
+    for rel in (STANDARD_REL, os.path.join("embeddings", "chroma", "chroma_db", DB_NAME),
+                os.path.join("chroma", "chroma_db", DB_NAME), os.path.join("chroma_db", DB_NAME), DB_NAME):
+        cand = root / rel
+        if cand.is_file():
+            consider(str(cand))
+        if cancelled():
+            return _sort_found(found)
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        if cancelled():
+            break
+        dirs_seen += 1
+        progress(dirpath)
+        depth = len(Path(dirpath).parts) - root_depth
+        if depth >= max_depth:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if not skip_dir(d) and not os.path.islink(os.path.join(dirpath, d))]
+        for name in filenames:
+            if name.lower().endswith(SQLITE_SUFFIXES):
+                consider(os.path.join(dirpath, name))
+            if cancelled():
+                break
+    return _sort_found(found)
+
+
+def _sort_found(found: list) -> list:
+    def key(f: FoundDb):
+        name = os.path.basename(f.path).lower()
+        named = 0 if name == DB_NAME else 1
+        return (named, len(Path(f.path).parts), f.path.lower())
+    # unique by resolved path, first occurrence (already preferred locations first)
+    out, seen = [], set()
+    for f in sorted(found, key=key):
+        k = os.path.normcase(os.path.abspath(f.path))
+        if k not in seen:
+            seen.add(k)
+            out.append(f)
+    return out
+
+
+def find_chroma_db(folder: str, max_depth: int = SCAN_DEPTH) -> str | None:
+    """Return one chroma.sqlite3 path under `folder`, or None.
+
+    Fast path for the common layout; if that file is missing, a bounded walk looks only for a file
+    named exactly chroma.sqlite3 (other *.sqlite3 names are left to scan_for_chroma, which also
+    checks they really are Chroma databases).
     """
     if not folder:
         return None
@@ -134,20 +293,15 @@ def find_chroma_db(folder: str, max_depth: int = 7) -> str | None:
             return str(cand)
     found = []
     root_depth = len(base.parts)
-    for dirpath, dirnames, filenames in os.walk(base):
+    for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
         if len(Path(dirpath).parts) - root_depth >= max_depth:
             dirnames[:] = []
-        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d.lower() not in ("node_modules", "__pycache__")]
+            continue
+        dirnames[:] = [d for d in dirnames if not skip_dir(d)]
         if DB_NAME in filenames:
             found.append(os.path.join(dirpath, DB_NAME))
     found.sort(key=lambda p: (len(Path(p).parts), p.lower()))
     return found[0] if found else None
-
-
-def default_search_roots() -> list[str]:
-    """Places worth a quick look the very first time the app runs (only ones that exist are returned)."""
-    cands = [r"C:\TekTribe\Overseer", os.path.join(os.path.expanduser("~"), "Overseer")]
-    return [c for c in cands if os.path.isdir(c)]
 
 
 def head_wal_mode(path: str) -> bool:
@@ -189,17 +343,19 @@ class OracleDB:
     def open(cls, path: str) -> "OracleDB":
         path = (path or "").strip().strip('"')
         if not path:
-            raise MissingFileError("No database chosen yet. Use “Open database…” or “Open Overseer folder…”.")
+            raise MissingFileError("No database chosen yet. Use “Open database…” or “Find database in folder…”.")
         if not os.path.exists(path):
             raise MissingFileError(f"I can't find that file:\n{path}\n\nIt may have moved, or the drive isn't connected. "
-                                   "Try “Open Overseer folder…” to find it again.")
+                                   "Try “Find database in folder…” to look for it again.")
         if os.path.isdir(path):
-            hit = find_chroma_db(path)
-            if hit:
-                path = hit
+            hits = scan_for_chroma(path)
+            if len(hits) == 1:
+                path = hits[0].path
+            elif len(hits) > 1:
+                raise MultipleDatabasesError(path, hits)
             else:
-                raise MissingFileError(f"That's a folder, and I couldn't find a {DB_NAME} inside it:\n{path}\n\n"
-                                       "Pick your Overseer folder, or the chroma.sqlite3 file itself.")
+                raise MissingFileError(f"That's a folder, and I couldn't find a Chroma database in it:\n{path}\n\n"
+                                       "Use “Find database in folder…” to look more carefully, or pick the .sqlite3 file itself.")
         try:
             with open(path, "rb") as fh:
                 head = fh.read(16)
@@ -210,7 +366,7 @@ class OracleDB:
             raise LockedError(f"I couldn't read the file ({exc.strerror or exc}):\n{path}")
         if head != b"SQLite format 3\x00":
             raise NotChromaError(f"This isn't a database file I understand:\n{path}\n\n"
-                                 "Oracle Viewer opens Chroma's chroma.sqlite3 file.")
+                                 "Oracle Viewer opens a Chroma database file (usually named chroma.sqlite3).")
 
         # A database in WAL mode would make SQLite create -wal / -shm files next to it even for a read-only open.
         # That is a write to the user's folder, so for WAL files we only connect normally when a running program

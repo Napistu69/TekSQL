@@ -180,5 +180,51 @@ class HonestyTests(unittest.TestCase):
         self.assertGreaterEqual(int.from_bytes(head[4:6], "little"), 6)      # several sizes packed in
 
 
+class RecentAndFeatureSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="ov-settings2-")
+        self.cfg = os.path.join(self.dir, "config.json")
+        self.env = mock.patch.dict(os.environ, {"TEKTRIBE_ORACLE_VIEWER_CONFIG": self.cfg})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        import shutil
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_remember_database_keeps_five_newest_first_and_persists(self):
+        s = Settings()
+        for i in range(7):
+            s.remember_database(os.path.join(self.dir, f"db{i}.sqlite3"))
+        self.assertEqual(len(s.recent_databases), 5)
+        self.assertTrue(s.recent_databases[0].endswith("db6.sqlite3"))
+        self.assertTrue(s.recent_databases[-1].endswith("db2.sqlite3"))
+        s.remember_database(os.path.join(self.dir, "db3.sqlite3"))  # move existing to front
+        self.assertTrue(s.recent_databases[0].endswith("db3.sqlite3"))
+        self.assertEqual(len(s.recent_databases), 5)
+        self.assertEqual(s.recent_databases.count(s.recent_databases[0]), 1)
+        s.save()
+        loaded = Settings.load()
+        self.assertEqual(loaded.recent_databases, s.recent_databases)
+        self.assertTrue(loaded.database_path.endswith("db3.sqlite3"))
+
+    def test_old_overseer_folder_migrates_to_last_folder(self):
+        raw = {"overseer_folder": "C:\\old\\Overseer", "database_path": "C:\\old\\chroma.sqlite3"}
+        s = Settings.from_dict(raw)
+        self.assertEqual(s.last_folder, "C:\\old\\Overseer")
+        self.assertEqual(s.database_path, "C:\\old\\chroma.sqlite3")
+
+    def test_monospace_and_live_search_defaults_and_roundtrip(self):
+        s = Settings()
+        self.assertFalse(s.monospace_body)
+        self.assertTrue(s.live_search)
+        s.monospace_body = True
+        s.live_search = False
+        s.save()
+        loaded = Settings.load()
+        self.assertTrue(loaded.monospace_body)
+        self.assertFalse(loaded.live_search)
+
+
 if __name__ == "__main__":
     unittest.main()

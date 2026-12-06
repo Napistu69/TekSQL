@@ -17,10 +17,11 @@ from . import APP_VERSION, URL_GITHUB, URL_OVERSEER, config, scaling, updates
 from . import theme as T
 from .describe import describe, details_text, ordered_fields
 from .dialogs import AboutDialog, SettingsDialog, style_titlebar
-from .oracle_db import (DB_NAME, FRIENDLY, STANDARD_REL, Filter, Hit, OracleDB, OracleDbError, SearchPage,
-                        default_search_roots, find_chroma_db, highlight_spans, make_snippet)
+from .live_search import LIVE_DEBOUNCE_MS, LiveSearch
+from .oracle_db import (DB_NAME, FRIENDLY, Filter, Hit, MultipleDatabasesError, OracleDB, OracleDbError, SearchPage,
+                        highlight_spans, make_snippet)
 from .scaling import hair, px
-from .settings import Settings
+from .settings import RECENT_MAX, Settings
 from .widgets import FlatButton, Link, Panel, StatusPill, logo_image
 
 UI_FONTS = ["Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans"]
@@ -29,9 +30,9 @@ MODE_LABELS = {"all": "all words", "any": "any word", "phrase": "exact phrase"}
 ORDER_LABELS = {"best": "best match first", "oldest": "oldest first", "newest": "newest first"}
 OPS = {"is": "is", "contains": "contains"}
 ALL_LABEL = "All collections"
-EMPTY_HELP = ("Pick your Oracle database to begin.\n\n"
-              "• “Open Overseer folder…” finds it for you (it looks for\n  " + STANDARD_REL + ").\n"
-              "• “Open database…” lets you choose the chroma.sqlite3 file yourself.\n\n"
+EMPTY_HELP = ("Pick a Chroma database to begin.\n\n"
+              "• “Open database…” lets you choose the file yourself\n  (usually named chroma.sqlite3).\n"
+              "• “Find database in folder…” looks through a folder you pick\n  and lists any Chroma databases it finds.\n\n"
               "Oracle Viewer only ever reads. It cannot change your database.")
 
 
@@ -57,6 +58,10 @@ class App:
         self.update_result: updates.UpdateResult | None = None
         self._checking = False
         self._after: list = []
+        self.live = LiveSearch(enabled=getattr(self.settings, "live_search", True))
+        self._scan_cancel = None
+        self._scan_win = None
+        self._scan_done = False
         self.shell: tk.Frame | None = None
         self.coll_labels: list[tuple[str, str | None]] = [(ALL_LABEL, None)]
         self.filter_rows: list = []
@@ -98,7 +103,7 @@ class App:
             "f_body": dict(family=family, size=n), "f_small": dict(family=family, size=max(7, n - 1)),
             "f_head": dict(family=family, size=max(7, n - 1), weight="bold"),
             "f_title": dict(family=family, size=n + 6, weight="bold"), "f_btn": dict(family=family, size=n, weight="bold"),
-            "f_cta": dict(family=family, size=n + 2, weight="bold"), "f_mono": dict(family=mono, size=max(7, n - 1)),
+            "f_cta": dict(family=family, size=n + 2, weight="bold"), "f_mono": dict(family=mono, size=n),
         }
         for name, spec in specs.items():
             font = getattr(self, name)
@@ -211,12 +216,14 @@ class App:
         right.pack(side="right")
         self.btn_settings = FlatButton(right, "⚙ Settings", self.open_settings, kind="bare", font=self.f_small)
         self.btn_about = FlatButton(right, "About", self.open_about, kind="bare", font=self.f_small)
-        self.btn_folder = FlatButton(right, "Open Overseer folder…", self.open_overseer_folder, font=self.f_btn)
+        self.btn_folder = FlatButton(right, "Find database in folder…", self.find_database_in_folder, font=self.f_btn)
         self.btn_open = FlatButton(right, "Open database…", self.open_database, kind="primary", font=self.f_btn)
+        self.btn_recent = FlatButton(right, "Recent databases", self.open_recent_menu, font=self.f_small)
         for b in (self.btn_settings, self.btn_about):
             b.pack(side="right", padx=(px(4), 0))
         self.btn_folder.pack(side="right", padx=(px(8), px(8)))
         self.btn_open.pack(side="right")
+        self.btn_recent.pack(side="right", padx=(0, px(8)))
 
         # ---- database line
         info = tk.Frame(parent, bg=T.VOID)
@@ -251,6 +258,7 @@ class App:
         self.q_entry = self.entry(row1, self.q_var)
         self.q_entry.pack(side="left", fill="x", expand=True, padx=(px(10), px(10)), ipady=px(3))
         self.q_entry.bind("<Return>", lambda e: self.run_search())
+        self.q_entry.bind("<KeyRelease>", self._on_query_key)
         self.btn_search = FlatButton(row1, "Search", self.run_search, kind="primary", font=self.f_btn, padx=20)
         self.btn_search.pack(side="left")
         self.btn_clear = FlatButton(row1, "Clear", self.clear_search, kind="ghost", font=self.f_small)
@@ -334,6 +342,10 @@ class App:
             b.pack(side="left", padx=(0, px(6)))
         self.copy_lbl = tk.Label(bar, text="", bg=T.VOID_PANEL, fg=T.TEAL, font=self.f_small)
         self.copy_lbl.pack(side="left", padx=px(6))
+        self.v_mono = tk.BooleanVar(value=self.settings.monospace_body)
+        self.chk_mono = ttk.Checkbutton(bar, text="Monospace text", variable=self.v_mono,
+                                        command=self.toggle_monospace, style="Void.TCheckbutton")
+        self.chk_mono.pack(side="right")
         pw = tk.PanedWindow(parent, orient="vertical", bg=T.VOID_LINE, sashwidth=px(6), sashrelief="flat", bd=0)
         pw.pack(fill="both", expand=True)
         top = tk.Frame(pw, bg=T.VOID_RAISED)
@@ -353,8 +365,9 @@ class App:
         d = self.detail
         d.tag_configure("title", foreground=T.GOLD, font=self.f_cta, spacing3=px(2))
         d.tag_configure("sub", foreground=T.TEXT_MUTED, font=self.f_small, spacing3=px(10))
-        d.tag_configure("body", foreground=T.TEXT, font=self.f_body, spacing2=px(2))
-        d.tag_configure("empty", foreground=T.TEXT_MUTED, font=self.f_body)
+        body_font = self.f_mono if self.settings.monospace_body else self.f_body
+        d.tag_configure("body", foreground=T.TEXT, font=body_font, spacing2=px(2))
+        d.tag_configure("empty", foreground=T.TEXT_MUTED, font=body_font)
         d.tag_configure("hl", background=T.GOLD, foreground=T.TEXT_ON_GOLD)
         d.tag_raise("hl")
         m = self.meta
@@ -416,7 +429,7 @@ class App:
 
     # ------------------------------------------------------------------ opening databases
     def auto_open(self):
-        """On start: reopen the last database; the very first time, look in a couple of likely places."""
+        """On start: reopen the last database if the setting is on; otherwise show the welcome."""
         path = self.settings.database_path
         if self.settings.open_last_on_start and path:
             if os.path.exists(path):
@@ -424,44 +437,157 @@ class App:
             else:
                 self.banner = (f"The database I opened last time isn't there any more:\n{path}\n\n" + EMPTY_HELP)
                 self._show_empty(self.banner)
-            return
-        if not path:
-            for root_dir in default_search_roots():
-                hit = find_chroma_db(root_dir)
-                if hit:
-                    self.load_path(hit, user=False)
-                    return
 
     def open_database(self):
-        start = os.path.dirname(self.settings.database_path) if self.settings.database_path else ""
+        start = os.path.dirname(self.settings.database_path) if self.settings.database_path else (
+            self.settings.last_folder or "")
         path = filedialog.askopenfilename(
-            parent=self.root, title="Open the Oracle database (chroma.sqlite3)",
+            parent=self.root, title="Open a Chroma database (chroma.sqlite3)",
             initialdir=start if start and os.path.isdir(start) else None,
             filetypes=[("Chroma database", DB_NAME), ("SQLite files", "*.sqlite3 *.sqlite *.db"), ("All files", "*.*")])
         if path:
             self.load_path(path, user=True)
 
-    def open_overseer_folder(self):
-        folder = filedialog.askdirectory(parent=self.root, title="Pick your Overseer folder",
-                                         initialdir=self.settings.overseer_folder or None, mustexist=True)
+    def find_database_in_folder(self):
+        start = self.settings.last_folder or (
+            os.path.dirname(self.settings.database_path) if self.settings.database_path else "")
+        folder = filedialog.askdirectory(parent=self.root, title="Pick a folder to search for Chroma databases",
+                                         initialdir=start if start and os.path.isdir(start) else None, mustexist=True)
         if not folder:
             return
-        hit = find_chroma_db(folder)
-        if not hit:
+        self.settings.last_folder = folder
+        try:
+            self.settings.save()
+        except OSError:
+            pass
+        self.start_folder_scan(folder)
+
+    def start_folder_scan(self, folder: str):
+        """Walk `folder` in a background thread and then open / pick / warn. Cancellable."""
+        if self._scan_cancel is not None and not self._scan_done:
+            self._scan_cancel.set()
+        cancel = threading.Event()
+        self._scan_cancel = cancel
+        self._scan_done = False
+        self._show_scan_progress(folder, cancel)
+
+        # The worker only writes into this dict. Tk is not thread-safe, so the main
+        # loop polls for progress and the result (calling after() from a worker fails
+        # on some platforms with "main thread is not in main loop").
+        self._scan_state = {"folder": folder, "status": None, "result": None, "error": None}
+
+        def work():
+            try:
+                from .oracle_db import scan_for_chroma
+                found = scan_for_chroma(folder, cancel=cancel, on_progress=self._on_scan_progress)
+                self._scan_state["result"] = (found, cancel.is_set())
+            except Exception as exc:
+                self._scan_state["error"] = exc
+
+        threading.Thread(target=work, daemon=True).start()
+        self._poll_scan()
+
+    def _on_scan_progress(self, dirs_seen, files_seen, current, already_found):
+        st = getattr(self, "_scan_state", None)
+        if st is not None:
+            st["status"] = (dirs_seen, files_seen, current, already_found)
+
+    def _poll_scan(self):
+        st = getattr(self, "_scan_state", None)
+        if not st:
+            return
+        status = st.get("status")
+        if status and self._scan_win is not None:
+            dirs_seen, files_seen, current, already_found = status
+            try:
+                self._scan_win.lbl.config(
+                    text=(f"Looked in {dirs_seen:,} folders, checked {files_seen:,} database files, "
+                          f"found {already_found}.\n{current}"))
+            except (tk.TclError, AttributeError):
+                pass
+        if st.get("error") is not None:
+            self._close_scan_progress()
+            self._scan_done = True
+            messagebox.showwarning("Couldn't search that folder", str(st["error"]), parent=self.root)
+            return
+        if st.get("result") is not None:
+            found, cancelled = st["result"]
+            self._finish_scan(st["folder"], found, cancelled)
+            return
+        self.root.after(50, self._poll_scan)
+
+    def _show_scan_progress(self, folder, cancel):
+        self._close_scan_progress()
+        from .dialogs import ScanProgressDialog
+        self._scan_win = ScanProgressDialog(self.root, folder, cancel)
+
+    def _close_scan_progress(self):
+        win = self._scan_win
+        self._scan_win = None
+        if win is not None:
+            try:
+                win.close()
+            except (tk.TclError, AttributeError):
+                pass
+
+    def _finish_scan(self, folder, found, cancelled: bool):
+        self._close_scan_progress()
+        self._scan_done = True
+        if cancelled:
+            self.status_msg = "Folder search cancelled"
+            self._paint_status()
+            return
+        if not found:
             messagebox.showwarning(
-                "Couldn't find the database",
-                f"I looked inside this folder and didn't find a {DB_NAME}:\n{folder}\n\n"
-                f"I expected it at:\n{os.path.join(folder, STANDARD_REL)}\n\n"
-                "Pick the main Overseer folder, or use “Open database…” to choose the file yourself.",
+                "Couldn't find a database",
+                f"I looked inside this folder and didn't find a Chroma database:\n{folder}\n\n"
+                "Use “Open database…” to pick the .sqlite3 file yourself, or try a folder closer to where it lives.",
                 parent=self.root)
             return
-        self.settings.overseer_folder = folder
-        self.load_path(hit, user=True)
+        if len(found) == 1:
+            self.load_path(found[0].path, user=True)
+            return
+        choice = self._pick_database(found, folder)
+        if choice:
+            self.load_path(choice.path, user=True)
+
+    def _pick_database(self, found, folder: str):
+        from .dialogs import DatabasePickerDialog
+        dlg = DatabasePickerDialog(self.root, found, folder)
+        return dlg.choice
+
+    def open_recent_menu(self, event=None):
+        """Show the last few databases as a small menu under the Recent button."""
+        recents = [p for p in self.settings.recent_databases if p]
+        if not recents:
+            messagebox.showinfo("Recent databases", "No databases opened yet. Use “Open database…” or "
+                                "“Find database in folder…” first.", parent=self.root)
+            return
+        menu = tk.Menu(self.root, tearoff=0, bg=T.VOID_PANEL, fg=T.TEXT, activebackground=T.TEAL_DIM,
+                       activeforeground=T.ICE, font=self.f_small)
+        for path in recents:
+            label = path if len(path) < 80 else "…" + path[-76:]
+            menu.add_command(label=label, command=lambda p=path: self.load_path(p, user=True))
+        try:
+            btn = self.btn_recent
+            menu.tk_popup(btn.winfo_rootx(), btn.winfo_rooty() + btn.winfo_height())
+        finally:
+            menu.grab_release()
 
     def load_path(self, path: str, user: bool = True) -> bool:
         """Open `path` read-only and show it. Returns True on success. Errors become a plain-English message."""
         try:
             db = OracleDB.open(path)
+        except MultipleDatabasesError as exc:
+            choice = self._pick_database(exc.found, exc.folder) if user else None
+            if choice:
+                return self.load_path(choice.path, user=True)
+            self.banner = str(exc)
+            self.status_msg = "Pick one of the databases I found"
+            self._paint_status()
+            if self.db is None:
+                self._show_empty(self.banner + "\n\n" + EMPTY_HELP)
+            return False
         except OracleDbError as exc:
             self.banner = str(exc)
             self.status_msg = "Couldn't open the database"
@@ -481,7 +607,7 @@ class App:
             self.db.close()
         self.db = db
         self.banner = ""
-        self.settings.database_path = db.path
+        self.settings.remember_database(db.path)
         try:
             self.settings.save()
         except OSError:
@@ -597,6 +723,89 @@ class App:
     def _order(self) -> str:
         return next((k for k, v in ORDER_LABELS.items() if v == self.order_var.get()), "best")
 
+    def toggle_monospace(self):
+        self.settings.monospace_body = bool(self.v_mono.get())
+        try:
+            self.settings.save()
+        except OSError:
+            pass
+        self._apply_body_font()
+
+    def _apply_body_font(self):
+        try:
+            body_font = self.f_mono if self.settings.monospace_body else self.f_body
+            self.detail.tag_configure("body", font=body_font, foreground=T.TEXT, spacing2=px(2))
+            self.detail.tag_configure("empty", font=body_font, foreground=T.TEXT_MUTED)
+        except (tk.TclError, AttributeError):
+            pass
+
+    def _on_query_key(self, event=None):
+        """Keystroke in the search box: maybe schedule a live search after a short pause."""
+        if event is not None and getattr(event, "keysym", "") in (
+                "Return", "KP_Enter", "Shift_L", "Shift_R", "Control_L", "Control_R",
+                "Alt_L", "Alt_R", "Up", "Down", "Left", "Right", "Tab", "Escape",
+                "Home", "End", "Prior", "Next"):
+            return
+        token, schedule = self.live.poke(self.q_var.get())
+        if not schedule:
+            return
+        delay = self.live.delay_ms
+
+        def fire(t=token):
+            if self.live.token_is_current(t):
+                self._live_fire()
+        self.root.after(delay, fire)
+
+    def _live_fire(self):
+        """Run a live search off the UI thread; ignore the result if a newer search has started.
+
+        A fresh read-only connection is opened in the worker (SQLite connections are not shared
+        across threads). The worker only writes a result dict; the main loop polls it, because
+        calling Tk's after() from a worker is not safe.
+        """
+        if self.db is None:
+            return
+        path = self.db.path
+        expected = self.db
+        seq = self.live.begin()
+        query = self.q_var.get()
+        collection = self._collection_name()
+        filters = self.active_filters()
+        mode, order = self._mode(), self._order()
+        limit = self.settings.page_size
+        holder = {"done": False}
+
+        def work():
+            t0 = time.perf_counter()
+            try:
+                local = OracleDB.open(path)
+                try:
+                    holder["page"] = local.search(query, collection, filters, mode, order, 0, limit)
+                finally:
+                    local.close()
+            except (sqlite3.Error, OSError, OracleDbError) as exc:
+                holder["err"] = exc
+            holder["ms"] = (time.perf_counter() - t0) * 1000
+            holder["done"] = True
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def poll():
+            if not self.live.is_current(seq) or self.db is not expected:
+                return
+            if not holder["done"]:
+                try:
+                    self.root.after(20, poll)
+                except (tk.TclError, RuntimeError):
+                    pass
+                return
+            if "err" in holder:
+                self.status_msg = f"The search failed: {holder['err']}"
+                self._paint_status()
+                return
+            self._apply_search(holder["page"], holder["ms"])
+        self.root.after(20, poll)
+
     def _focus_search(self):
         try:
             self.q_entry.focus_set()
@@ -615,6 +824,7 @@ class App:
         if self.db is None:
             self.open_database()
             return
+        seq = self.live.begin()    # also cancels a pending live search
         t0 = time.perf_counter()
         try:
             page = self.db.search(self.q_var.get(), self._collection_name(), self.active_filters(), self._mode(),
@@ -624,6 +834,11 @@ class App:
             self._paint_status()
             return
         ms = (time.perf_counter() - t0) * 1000
+        if not self.live.is_current(seq):
+            return
+        self._apply_search(page, ms)
+
+    def _apply_search(self, page, ms: float):
         self.page, self.terms, self.sel = page, page.terms, None
         self.render_results(page)
         coll = self._collection_name()
@@ -796,7 +1011,7 @@ class App:
         try:
             if self.db is None:
                 self.pill.show("No database open", False)
-                self.path_lbl.config(text="Use “Open database…” or “Open Overseer folder…”")
+                self.path_lbl.config(text="Use “Open database…” or “Find database in folder…”")
             elif self.db.maybe_stale:
                 self.pill.show("Read-only snapshot", False)
                 self.path_lbl.config(text=f"{self.db.path}  ·  the file was in use, so this is a snapshot: "
@@ -836,6 +1051,7 @@ class App:
         if reopen and self.db is not None:
             new.database_path = self.db.path     # only becomes the saved path once it has really opened
         self.settings = new
+        self.live.enabled = bool(new.live_search)
         new.save()
         new.apply_theme()
         self.factor = scaling.resolve(self.root, new.ui_scale)

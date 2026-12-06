@@ -72,6 +72,18 @@ DOCS = [  # (file title, status, form, layer, [paragraphs])
         "At the crossing of three winds the pedlar sets down her pack and sings to the one that listens longest.",
         "Salt is only the sea saving itself for later.",
     ]),
+    ("A Plan of the Woven House", "draft", "diagram", "appendix", [
+        "The house is drawn as a lattice so the rooms keep their places on the page:",
+        ("    +--------+     +--------+\n"
+         "    |  Gate  |---->| Hearth |\n"
+         "    +--------+     +--------+\n"
+         "         |              |\n"
+         "         v              v\n"
+         "    +--------+     +--------+\n"
+         "    |  Well  |---->|  Loft  |\n"
+         "    +--------+     +--------+"),
+        "Walk the paths in that order and the rooms stay aligned, even when the type is small.",
+    ]),
 ]
 
 MEMORY = [  # (class, source, kind, content)

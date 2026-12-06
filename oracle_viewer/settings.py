@@ -1,7 +1,7 @@
 """User settings, stored under the "settings" key of config.json (see config.py)."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from . import config
 from . import theme
@@ -9,6 +9,7 @@ from .scaling import UI_SCALE_CHOICES, UI_SCALE_MAX
 
 FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT = 7, 28, 10
 PAGE_SIZES = (25, 50, 100, 200)
+RECENT_MAX = 5
 
 
 @dataclass
@@ -24,9 +25,12 @@ class Settings:
     custom_action: str = ""
     # behaviour
     database_path: str = ""          # last opened chroma.sqlite3
-    overseer_folder: str = ""        # last Overseer folder chosen for auto-detect
+    last_folder: str = ""            # last folder chosen for “Find database in folder…”
+    recent_databases: list = field(default_factory=list)  # up to RECENT_MAX paths, newest first
     open_last_on_start: bool = True
     page_size: int = 50
+    monospace_body: bool = False     # passage text in a monospaced font (ASCII diagrams line up)
+    live_search: bool = True         # search as you type (off = only when you press Enter or Search)
     remember_window: bool = True
     window_geometry: str = ""        # "WxH+X+Y", written on close when remember_window is on
     window_zoomed: bool = False
@@ -71,10 +75,27 @@ class Settings:
         for key in ("custom_text", "custom_accent", "custom_bg", "custom_action"):
             setattr(d, key, theme.clean_hex(raw.get(key, "")))
         d.database_path = text("database_path")
-        d.overseer_folder = text("overseer_folder")
+        # last_folder: new name; older configs stored this as overseer_folder
+        d.last_folder = text("last_folder") or (raw.get("overseer_folder").strip()
+                                                if isinstance(raw.get("overseer_folder"), str) else "")
+        rec = raw.get("recent_databases")
+        if isinstance(rec, list):
+            paths = []
+            seen = set()
+            for item in rec:
+                if isinstance(item, str) and item.strip():
+                    pth = item.strip()
+                    key = pth.casefold()
+                    if key not in seen:
+                        seen.add(key)
+                        paths.append(pth)
+                    if len(paths) >= RECENT_MAX:
+                        break
+            d.recent_databases = paths
         ps = raw.get("page_size")
         d.page_size = ps if isinstance(ps, int) and not isinstance(ps, bool) and ps in PAGE_SIZES else d.page_size
-        for key in ("open_last_on_start", "remember_window", "window_zoomed", "check_updates_on_startup"):
+        for key in ("open_last_on_start", "monospace_body", "live_search",
+                    "remember_window", "window_zoomed", "check_updates_on_startup"):
             setattr(d, key, flag(key))
         geo = raw.get("window_geometry")
         d.window_geometry = geo if isinstance(geo, str) and _valid_geometry(geo) else ""
@@ -86,6 +107,16 @@ class Settings:
 
     def save(self) -> None:
         config.update(settings=self.to_dict())
+
+    def remember_database(self, path: str) -> None:
+        """Put `path` at the front of the recent list (no duplicates, at most RECENT_MAX)."""
+        path = (path or "").strip()
+        if not path:
+            return
+        key = path.casefold()
+        rest = [p for p in self.recent_databases if p.casefold() != key]
+        self.recent_databases = [path] + rest[:RECENT_MAX - 1]
+        self.database_path = path
 
     @staticmethod
     def scale_label(percent: int) -> str:

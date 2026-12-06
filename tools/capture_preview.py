@@ -26,13 +26,14 @@ def grab(win, path):
     print("saved", path, f"{w}x{h}")
 
 
-def shoot(db_path, outdir, query, tag, extra=True, scale=100, size="1240x800"):
+def shoot(db_path, outdir, query, tag, extra=True, scale=100, size="1240x800", mono=False):
     os.makedirs(outdir, exist_ok=True)
     for theme_name in ("emerald", "light"):
         root = tk.Tk()
         root.geometry("+30+30")
         s = Settings()
         s.theme, s.ui_scale, s.remember_window = theme_name, scale, False
+        s.monospace_body = bool(mono)
         s.database_path = db_path
         app = App(root, s, autoload=False)
         app.load_path(db_path, user=False)
@@ -40,6 +41,13 @@ def shoot(db_path, outdir, query, tag, extra=True, scale=100, size="1240x800"):
         app.run_search()
         root.geometry(f"{size}+30+30")
         root.update()
+        if mono and app.page:
+            for i, hit in enumerate(app.page.hits):
+                if "Gate" in (hit.document or "") or "+--------+" in (hit.document or ""):
+                    app.sel = i
+                    app.show_detail()
+                    break
+            root.update()
         name = "dark" if theme_name == "emerald" else "light"
         grab(root, os.path.join(outdir, f"{tag}-{name}-search.png"))
         if extra and theme_name == "emerald":
@@ -73,6 +81,7 @@ def main():
         db = os.path.join(tempfile.mkdtemp(prefix="ov-fix-"), "chroma.sqlite3")
         build(db)
         shoot(db, outdir, "lantern", "fixture")
+        shoot(db, outdir, "Hearth", "fixture-mono", extra=False, scale=100, size="1240x800", mono=True)
         if len(sys.argv) > 3 and sys.argv[3] == "4k":      # run under a 3840x2160 display: Auto picks 150%
             shoot(db, outdir, "lantern", "fixture-4k", extra=False, scale=0, size="1800x1100")
     elif mode == "database":

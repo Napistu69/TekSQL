@@ -88,6 +88,8 @@ class SettingsDialog:
         self.v_db = tk.StringVar(value=s.database_path)
         self.v_open = tk.BooleanVar(value=s.open_last_on_start)
         self.v_pagesize = tk.StringVar(value=str(s.page_size))
+        self.v_mono = tk.BooleanVar(value=s.monospace_body)
+        self.v_live = tk.BooleanVar(value=s.live_search)
         self.v_remember = tk.BooleanVar(value=s.remember_window)
         self.v_updates = tk.BooleanVar(value=s.check_updates_on_startup)
 
@@ -310,13 +312,27 @@ class SettingsDialog:
         ttk.Combobox(b, textvariable=self.v_pagesize, values=[str(n) for n in PAGE_SIZES], state="readonly", width=8,
                      font=app.f_small).grid(row=2, column=1, sticky="w", pady=px(4))
         checks = [(self.v_open, "Open the last database when the app starts"),
+                  (self.v_mono, "Show passage text in a monospaced font (ASCII diagrams line up)"),
+                  (self.v_live, "Search as you type (off = only when you press Enter or Search)"),
                   (self.v_remember, "Remember window size and position"),
                   (self.v_updates, "Check for updates when the app starts (off = fully offline)")]
         for i, (var, text) in enumerate(checks, start=3):
             ttk.Checkbutton(b, text=text, variable=var, style="Void.TCheckbutton").grid(
                 row=i, column=0, columnspan=2, sticky="w", pady=px(3))
+        rec_row = 3 + len(checks)
+        self._lbl(b, "Recent databases", rec_row)
+        rec = tk.Frame(b, bg=T.VOID_PANEL)
+        rec.grid(row=rec_row, column=1, sticky="ew", pady=px(4))
+        paths = list(self.work.recent_databases or [])
+        if not paths:
+            tk.Label(rec, text="None yet", bg=T.VOID_PANEL, fg=T.TEXT_MUTED, font=app.f_small).pack(anchor="w")
+        else:
+            for path in paths:
+                shown = path if len(path) < 64 else "…" + path[-62:]
+                tk.Label(rec, text=shown, bg=T.VOID_PANEL, fg=T.TEXT, font=app.f_small,
+                         anchor="w", justify="left").pack(fill="x")
         row = tk.Frame(b, bg=T.VOID_PANEL)
-        row.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(px(8), 0))
+        row.grid(row=rec_row + 1, column=0, columnspan=2, sticky="ew", pady=(px(8), 0))
         FlatButton(row, "Check for updates now", app.check_updates_manual, font=app.f_small, padx=10, pady=4).pack(side="left")
         tk.Label(row, text="Only contacts GitHub when you click", bg=T.VOID_PANEL, fg=T.TEXT_MUTED, font=app.f_small).pack(
             side="left", padx=px(10))
@@ -400,6 +416,8 @@ class SettingsDialog:
             setattr(s, attr, T.clean_hex(self.v_col[key].get()))
         s.database_path = self.v_db.get().strip()
         s.open_last_on_start = self.v_open.get()
+        s.monospace_body = self.v_mono.get()
+        s.live_search = self.v_live.get()
         try:
             s.page_size = int(self.v_pagesize.get())
         except ValueError:
@@ -426,7 +444,9 @@ class SettingsDialog:
         keep = self.work
         fresh = Settings()
         fresh.window_geometry, fresh.window_zoomed = keep.window_geometry, keep.window_zoomed
-        fresh.database_path, fresh.overseer_folder = keep.database_path, keep.overseer_folder   # not a look-and-feel setting
+        # Paths and recents are not look-and-feel, so they stay when you reset the rest.
+        fresh.database_path, fresh.last_folder = keep.database_path, keep.last_folder
+        fresh.recent_databases = list(keep.recent_databases)
         self.work = fresh
         self._build(first=False)
 
@@ -500,3 +520,132 @@ class AboutDialog:
                           f"Python {sys.version.split()[0]}, Tk {tk.TkVersion}"])
         self.win.clipboard_clear()
         self.win.clipboard_append(text)
+
+
+
+class ScanProgressDialog:
+    """A small cancellable “searching this folder” window."""
+
+    def __init__(self, parent, folder: str, cancel):
+        self.cancel = cancel
+        win = self.win = tk.Toplevel(parent)
+        win.title("Searching for databases")
+        win.configure(bg=T.VOID_PANEL)
+        win.transient(parent)
+        win.resizable(True, False)
+        win.protocol("WM_DELETE_WINDOW", self._cancel)
+        style_titlebar(win, T.is_dark(T.VOID))
+        pad = tk.Frame(win, bg=T.VOID_PANEL)
+        pad.pack(fill="both", expand=True, padx=px(18), pady=px(16))
+        tk.Label(pad, text="Looking for Chroma databases in:", bg=T.VOID_PANEL, fg=T.TEXT_MUTED,
+                 font=("Segoe UI", 9), anchor="w").pack(fill="x")
+        tk.Label(pad, text=folder, bg=T.VOID_PANEL, fg=T.TEXT, wraplength=px(460), justify="left",
+                 anchor="w").pack(fill="x", pady=(0, px(10)))
+        self.lbl = tk.Label(pad, text="Starting…", bg=T.VOID_PANEL, fg=T.TEXT, wraplength=px(460),
+                            justify="left", anchor="w")
+        self.lbl.pack(fill="x", pady=(0, px(12)))
+        FlatButton(pad, "Cancel", self._cancel, kind="ghost").pack(anchor="e")
+        win.update_idletasks()
+        try:
+            win.geometry(f"+{parent.winfo_rootx() + 40}+{parent.winfo_rooty() + 40}")
+        except tk.TclError:
+            pass
+
+    def _cancel(self):
+        if self.cancel is not None:
+            self.cancel.set()
+        self.close()
+
+    def close(self):
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+
+
+class DatabasePickerDialog:
+    """When a folder holds more than one Chroma database, let the user pick one."""
+
+    def __init__(self, parent, found, folder: str, wait: bool = True):
+        import time
+        self.found = list(found)
+        self.choice = None
+        win = self.win = tk.Toplevel(parent)
+        win.title("Pick a database")
+        win.configure(bg=T.VOID_PANEL)
+        win.transient(parent)
+        win.resizable(True, True)
+        win.protocol("WM_DELETE_WINDOW", self.cancel)
+        win.bind("<Escape>", lambda e: self.cancel())
+        win.bind("<Return>", lambda e: self.ok())
+        win.bind("<Double-Button-1>", lambda e: self.ok())
+        style_titlebar(win, T.is_dark(T.VOID))
+        pad = tk.Frame(win, bg=T.VOID_PANEL)
+        pad.pack(fill="both", expand=True, padx=px(18), pady=px(16))
+        tk.Label(pad, text=f"I found {len(self.found)} databases in this folder:",
+                 bg=T.VOID_PANEL, fg=T.TEXT, anchor="w").pack(fill="x")
+        tk.Label(pad, text=folder, bg=T.VOID_PANEL, fg=T.TEXT_MUTED, wraplength=px(520),
+                 justify="left", anchor="w").pack(fill="x", pady=(0, px(8)))
+        cols = ("path", "collections", "modified")
+        tree = self.tree = ttk.Treeview(pad, columns=cols, show="headings", selectmode="browse", height=8)
+        tree.heading("path", text="File")
+        tree.heading("collections", text="Collections")
+        tree.heading("modified", text="Last modified")
+        tree.column("path", width=px(280), stretch=True)
+        tree.column("collections", width=px(220), stretch=True)
+        tree.column("modified", width=px(130), stretch=False)
+        sb = ttk.Scrollbar(pad, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=sb.set)
+        wrap = tk.Frame(pad, bg=T.VOID_PANEL)
+        wrap.pack(fill="both", expand=True)
+        tree.pack(in_=wrap, side="left", fill="both", expand=True)
+        sb.pack(in_=wrap, side="right", fill="y")
+        self._iids = []
+        for item in self.found:
+            try:
+                mtime = time.strftime("%Y-%m-%d %H:%M", time.localtime(item.mtime)) if item.mtime else "—"
+            except (OverflowError, OSError, ValueError):
+                mtime = "—"
+            iid = tree.insert("", "end", values=(item.path, item.collections_label, mtime))
+            self._iids.append(iid)
+        if self._iids:
+            tree.selection_set(self._iids[0])
+            tree.focus(self._iids[0])
+        bar = tk.Frame(pad, bg=T.VOID_PANEL)
+        bar.pack(fill="x", pady=(px(12), 0))
+        self.btn_ok = FlatButton(bar, "Open", self.ok, kind="primary")
+        self.btn_cancel = FlatButton(bar, "Cancel", self.cancel, kind="ghost")
+        self.btn_ok.pack(side="right")
+        self.btn_cancel.pack(side="right", padx=px(8))
+        win.update_idletasks()
+        try:
+            win.geometry(f"+{parent.winfo_rootx() + 50}+{parent.winfo_rooty() + 50}")
+        except tk.TclError:
+            pass
+        if wait:
+            win.grab_set()
+            win.wait_window()
+
+    def _selected(self):
+        sel = self.tree.selection()
+        if not sel:
+            return None
+        try:
+            idx = self._iids.index(sel[0])
+        except ValueError:
+            return None
+        return self.found[idx]
+
+    def ok(self):
+        self.choice = self._selected()
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+
+    def cancel(self):
+        self.choice = None
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass

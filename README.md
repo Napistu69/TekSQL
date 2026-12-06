@@ -4,10 +4,12 @@
 
 A free Windows app for **looking inside your own Oracle database yourself**. Type a word, see every passage that contains it, read the whole passage, and copy it. No one has to run a search for you.
 
-It opens the Oracle's `chroma.sqlite3` file and shows both of its collections:
+It opens a local Chroma database file (usually named `chroma.sqlite3`) and lets you search and browse every collection in it. If the file happens to hold the usual two Oracle collections, you will see them labelled like this:
 
 - **Oracle corpus** (`akashic_records`): the written library, cut into passages ("chunks").
 - **Agent memory** (`agent_memory`): what the agents have noted down.
+
+Any other collection is shown under its real name.
 
 Version **0.1.0**. MIT licensed.
 
@@ -36,14 +38,14 @@ python app.py
 
 ## Use it
 
-1. **Open your database.** The first time, click **Open Overseer folder…** and pick your Overseer folder. The app finds the database at `akashic_research\embeddings\chroma\chroma_db\chroma.sqlite3` inside it. Or click **Open database…** and pick the `chroma.sqlite3` file yourself. Next time the app opens the same one by itself.
-2. **Pick where to look.** The first drop-down chooses *All collections*, *Oracle corpus* or *Agent memory*. The numbers are how many passages each holds.
-3. **Search.** Type one or more words and press **Enter**.
+1. **Open your database.** The first time you will see two buttons. **Open database…** lets you pick the file yourself (usually named `chroma.sqlite3`). **Find database in folder…** looks through a folder you choose — including folders inside it — and opens the database it finds. If it finds several, it shows a list so you can pick one (path, collection names and counts, last modified). The last few databases you opened stay under **Recent databases** (also listed in Settings). Next time the app reopens the last one by itself.
+2. **Pick where to look.** The first drop-down lists every collection, with how many passages each holds. The usual Oracle names get a short friendly label; any other collection is shown as itself.
+3. **Search.** Type one or more words. Results update as you type (after a short pause, and once you have typed at least three letters). Press **Enter** to search at once, including shorter words. You can turn live search off in Settings.
    - **all words** (default): the passage must contain every word. **any word**: at least one. **exact phrase**: the words together, in order.
    - Part of a word counts: `myk` finds `Mykes`. Capitals don't matter. Accents are kept as written.
    - Put a phrase in "quotes" to keep it together.
 4. **Narrow it down.** Click **+ Add filter**, pick a field (for example `status`, `file_name`, `class`, `source`) and a value. The list only offers fields that exist in your database. You can stack several. **is** means the whole value; **contains** means part of it.
-5. **Read.** The list on the left shows an excerpt of each match with your words highlighted. Click one (or use the up and down arrow keys) and the whole passage appears on the right, with every field the database holds about it underneath.
+5. **Read.** The list on the left shows an excerpt of each match with your words highlighted. Click one (or use the up and down arrow keys) and the whole passage appears on the right, with every field the database holds about it underneath. Tick **Monospace text** on the detail pane (or in Settings) if you want the passage in a monospaced font so ASCII diagrams line up.
 6. **Copy.** **Copy text** copies the passage. **Copy with details** adds its title, source and all fields. **Copy file path** copies where the passage came from.
 7. **Browse with no search.** Leave the box empty and press Enter. Use **Previous** and **Next** (or Page Up and Page Down) to move through everything, oldest first, newest first, or best match first.
 
@@ -54,8 +56,8 @@ Keyboard: `Enter` search, `Ctrl+F` jump to the search box, `Ctrl+O` open a datab
 ### If something goes wrong
 The app explains in plain words and nothing is harmed:
 
-- *"I can't find that file"*: the file moved, or the drive isn't connected. Use **Open Overseer folder…** again.
-- *"This isn't a database file I understand"* / *"not a Chroma one"*: you picked the wrong file. Pick `chroma.sqlite3`. Other `.sqlite3` files (backups, strays) are ignored when the app looks inside a folder.
+- *"I can't find that file"*: the file moved, or the drive isn't connected. Use **Open database…** or **Find database in folder…** again.
+- *"This isn't a database file I understand"* / *"not a Chroma one"*: you picked the wrong file. Pick a Chroma `chroma.sqlite3` (or any `.sqlite3` that really is a Chroma database). Ordinary SQLite files are skipped when the app looks inside a folder.
 - *Read-only snapshot*: another program (a running Chroma) was using the file, so the app opened a frozen copy-in-place. It still never writes. The newest changes may not show; close the other program and reopen.
 
 ## Settings, 4K and readability
@@ -66,11 +68,13 @@ Open **⚙ Settings** (or press `Ctrl+,`). Changes show live in the preview. **A
 - **UI scale.** The window follows your monitor's real DPI, so it is not tiny on a 4K screen. **Auto** reads the display; on a 3840 px wide screen still set to 100%, Auto steps up to 150%. Pick 100–200% to override.
 - **Font and size**, 7–28 pt.
 - **Colours.** Presets: *Emerald forest* (default), *Forest*, *Void*, *High contrast* and *Light*. You can also override text, accent, background and button colours. The window warns when a combination is hard to read.
-- **Behaviour.** Which database to open, whether to reopen the last one on start, results per page (25 to 200), remember window size, and the update check.
+- **Behaviour.** Which database to open, whether to reopen the last one on start, results per page (25 to 200), monospaced passage text, search-as-you-type, a list of recent databases, remember window size, and the update check.
 
 ![4K display at 150% scale](docs/ui_preview_4k.png)
 
 ![Light theme](docs/ui_light.png)
+
+![Passage text in a monospaced font](docs/ui_mono.png)
 
 **About** (`F1`) shows the version, the licence, which database is open, where settings are stored, and links to the project on GitHub and to [overseer.ae](https://overseer.ae).
 
@@ -102,9 +106,10 @@ The version lives in one place, `APP_VERSION` in `oracle_viewer/__init__.py`. Th
 ## Layout
 ```
 app.py                         entry point (--diagnose [report.json] [--db PATH])
-oracle_viewer/                 oracle_db.py (read-only database layer), describe.py, gui.py, dialogs.py (Settings, About),
+oracle_viewer/                 oracle_db.py (read-only database layer), live_search.py, describe.py, gui.py,
+                               dialogs.py (Settings, About, folder-scan progress and database picker),
                                widgets.py, theme.py, scaling.py, settings.py, updates.py, config.py
-tests/                         test_db.py, test_gui.py, test_settings.py, make_fixture.py (sample database)
+tests/                         test_db.py, test_gui.py, test_settings.py, test_live_search.py, make_fixture.py (sample database)
 tools/                         make_icon.py (SVG to PNG and .ico), capture_preview.py (screenshots), version_info.py
 assets/                        icon.svg (hand-drawn logo), icon.png, icon.ico, png/ (all sizes)
 tektribe_oracle_viewer.spec    PyInstaller one-file, windowed, no UPX

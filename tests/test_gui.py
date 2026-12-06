@@ -212,10 +212,11 @@ class OpenAndSearchTests(GuiCase):
     def test_paging_with_no_query(self):
         app = self.opened(page_size=25)
         self.assertEqual((len(app.page.hits), app.page.total), (25, self.facts["total"]))
-        self.assertIn("1–25 of 36", app.pager_lbl.cget("text"))
+        self.assertIn(f"1–25 of {self.facts['total']}", app.pager_lbl.cget("text"))
         app.go_page(1)
-        self.assertEqual((len(app.page.hits), app.page.first, app.page.last), (11, 26, 36))
-        self.assertIn("26–36 of 36", app.pager_lbl.cget("text"))
+        remain = self.facts["total"] - 25
+        self.assertEqual((len(app.page.hits), app.page.first, app.page.last), (remain, 26, 25 + remain))
+        self.assertIn(f"26–{25 + remain} of {self.facts['total']}", app.pager_lbl.cget("text"))
         first_id = app.page.hits[0].row_id
         app.go_page(1)                                   # no next page: nothing happens
         self.assertEqual(app.page.hits[0].row_id, first_id)
@@ -292,7 +293,7 @@ class ErrorTests(GuiCase):
         self.assertNotIn("Traceback", body)
         shown = app.results.get("1.0", "end")
         self.assertIn("can't find that file", shown)
-        self.assertIn("Open Overseer folder", shown)
+        self.assertIn("Find database in folder", shown)
         self.assertTrue(app.load_path(self.db_path, user=False))       # and it recovers
         self.assertEqual(app.page.total, self.facts["total"])
 
@@ -311,27 +312,40 @@ class ErrorTests(GuiCase):
         self.assertEqual(app.db.total_count, self.facts["total"])
         self.assertEqual(app.settings.database_path, self.db_path)
 
-    def test_overseer_folder_without_database(self):
-        empty = os.path.join(self.tmp, "empty-overseer")
+    def pump_until(self, pred, timeout=6.0):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            self.root.update()
+            if pred():
+                return
+            time.sleep(0.02)
+        raise AssertionError("timed out waiting for folder scan")
+
+    def test_find_folder_without_database(self):
+        empty = os.path.join(self.tmp, "empty-library")
         os.makedirs(empty, exist_ok=True)
         app = self.make()
         with mock.patch("tkinter.filedialog.askdirectory", return_value=empty):
-            app.open_overseer_folder()
+            app.find_database_in_folder()
+        self.pump_until(lambda: app._scan_done)
         self.assertEqual(len(self.msgs), 1)
-        self.assertIn("didn't find a chroma.sqlite3", self.msgs[0][0][1])
+        self.assertIn("didn't find a Chroma database", self.msgs[0][0][1])
         self.assertIsNone(app.db)
+        self.assertEqual(app.settings.last_folder, empty)
 
-    def test_overseer_folder_finds_standard_path(self):
+    def test_find_folder_opens_the_one_database(self):
         from oracle_viewer.oracle_db import STANDARD_REL
-        root = os.path.join(self.tmp, "Overseer")
+        root = os.path.join(self.tmp, "library")
         target = os.path.join(root, STANDARD_REL)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copy(self.db_path, target)
         app = self.make()
         with mock.patch("tkinter.filedialog.askdirectory", return_value=root):
-            app.open_overseer_folder()
+            app.find_database_in_folder()
+        self.pump_until(lambda: app.db is not None)
         self.assertEqual(app.db.path, target)
-        self.assertEqual(app.settings.overseer_folder, root)
+        self.assertEqual(app.settings.last_folder, root)
+        self.assertIn(target, app.settings.recent_databases)
 
     def test_file_picker(self):
         app = self.make()
@@ -433,6 +447,204 @@ class SettingsAboutTests(GuiCase):
         links = [w.url for w in walk(app.shell) if hasattr(w, "url")]
         self.assertIn(URL_GITHUB, links)
         self.assertIn(URL_OVERSEER, links)
+
+
+
+class UniversalOpenAndFeaturesTests(GuiCase):
+    def pump_until(self, pred, timeout=6.0):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            self.root.update()
+            if pred():
+                return
+            time.sleep(0.02)
+        raise AssertionError("timed out")
+
+    def test_welcome_has_generic_buttons_and_no_overseer_guesses(self):
+        app = self.make()
+        shown = app.results.get("1.0", "end")
+        self.assertIn("Find database in folder", shown)
+        self.assertIn("Open database", shown)
+        self.assertNotIn("Overseer", shown)
+        self.assertNotIn(r"C:\\TekTribe", shown)
+        self.assertNotIn("Open Overseer", texts(app.shell))
+        self.assertIn("Find database in folder…", texts(app.shell))
+
+    def test_find_folder_several_databases_uses_the_picker(self):
+        from oracle_viewer.oracle_db import FoundDb
+        root = os.path.join(self.tmp, "many")
+        a = os.path.join(root, "east", "chroma.sqlite3")
+        b = os.path.join(root, "west", "memory.sqlite3")
+        os.makedirs(os.path.dirname(a), exist_ok=True)
+        os.makedirs(os.path.dirname(b), exist_ok=True)
+        shutil.copy(self.db_path, a)
+        shutil.copy(self.db_path, b)
+        app = self.make()
+        picked = {"called": False, "folder": None, "count": 0}
+
+        def pick(found, folder):
+            picked["called"] = True
+            picked["folder"] = folder
+            picked["count"] = len(found)
+            paths = {os.path.abspath(f.path) for f in found}
+            self.assertEqual(paths, {os.path.abspath(a), os.path.abspath(b)})
+            for f in found:
+                self.assertTrue(f.collections_label)
+                self.assertIn("akashic_records", f.collections_label)
+            # pick the second
+            return found[1] if os.path.abspath(found[0].path) != os.path.abspath(b) else found[0]
+
+        with mock.patch.object(app, "_pick_database", side_effect=pick):
+            with mock.patch("tkinter.filedialog.askdirectory", return_value=root):
+                app.find_database_in_folder()
+            self.pump_until(lambda: app.db is not None)
+        self.assertTrue(picked["called"])
+        self.assertEqual(picked["count"], 2)
+        self.assertEqual(os.path.abspath(app.db.path), os.path.abspath(b))
+
+    def test_database_picker_lists_path_collections_and_mtime(self):
+        from oracle_viewer.dialogs import DatabasePickerDialog
+        from oracle_viewer.oracle_db import inspect_chroma
+        a = inspect_chroma(self.db_path)
+        b_path = os.path.join(self.tmp, "other.sqlite3")
+        shutil.copy(self.db_path, b_path)
+        os.utime(b_path, None)
+        b = inspect_chroma(b_path)
+        self.assertIsNotNone(a) and self.assertIsNotNone(b)
+        dlg = DatabasePickerDialog(self.root, [a, b], self.tmp, wait=False)
+        self.root.update()
+        rows = [dlg.tree.item(iid, "values") for iid in dlg._iids]
+        self.assertEqual(len(rows), 2)
+        joined = " ".join(" ".join(map(str, row)) for row in rows)
+        self.assertIn(self.db_path, joined)
+        self.assertIn(b_path, joined)
+        self.assertIn("akashic_records", joined)
+        self.assertIn("agent_memory", joined)
+        self.assertRegex(joined, r"\d{4}-\d{2}-\d{2}")
+        dlg.tree.selection_set(dlg._iids[1])
+        dlg.ok()
+        self.assertEqual(dlg.choice.path, b.path)
+
+    def test_recent_list_is_remembered_and_reopens(self):
+        other = os.path.join(self.tmp, "second.sqlite3")
+        shutil.copy(self.db_path, other)
+        app = self.make()
+        self.assertTrue(app.load_path(self.db_path, user=False))
+        self.assertTrue(app.load_path(other, user=False))
+        recents = app.settings.recent_databases
+        self.assertEqual(recents[0], other)
+        self.assertIn(self.db_path, recents)
+        loaded = Settings.load()
+        self.assertEqual(loaded.recent_databases[:2], [other, self.db_path])
+        # Reopen the first one from the recent list
+        self.assertTrue(app.load_path(recents[1], user=False))
+        self.assertEqual(app.db.path, self.db_path)
+        self.assertEqual(app.settings.recent_databases[0], self.db_path)
+
+    def test_monospace_toggle_persists_and_applies_to_passage_text(self):
+        app = self.opened()
+        app.q_var.set("lattice")
+        app.run_search()
+        self.root.update()
+        self.assertGreater(app.page.total, 0)
+        app.sel = 0
+        # show the diagram hit if present
+        for i, hit in enumerate(app.page.hits):
+            if "Gate" in (hit.document or "") or "lattice" in (hit.document or "").lower():
+                app.sel = i
+                break
+        app.show_detail()
+        self.root.update()
+        self.assertFalse(app.settings.monospace_body)
+        body_before = str(app.detail.tag_cget("body", "font"))
+        app.v_mono.set(True)
+        app.toggle_monospace()
+        self.root.update()
+        self.assertTrue(app.settings.monospace_body)
+        body_after = str(app.detail.tag_cget("body", "font"))
+        self.assertNotEqual(body_before, body_after)
+        self.assertEqual(body_after, str(app.f_mono))
+        # metadata stays proportional
+        self.assertEqual(str(app.meta.tag_cget("val", "font")), str(app.f_small))
+        loaded = Settings.load()
+        self.assertTrue(loaded.monospace_body)
+        # Reopen with the saved setting
+        app2 = self.opened(monospace_body=True)
+        self.assertTrue(app2.settings.monospace_body)
+        app2.show_detail()
+        self.root.update()
+        self.assertEqual(str(app2.detail.tag_cget("body", "font")), str(app2.f_mono))
+
+    def test_live_search_debounces_and_drops_stale_results(self):
+        app = self.opened()
+        app.live.delay_ms = 40
+        # Too-short fragments must not search
+        app.q_var.set("la")
+        ev = type("E", (), {"keysym": "a"})()
+        app._on_query_key(ev)
+        self.root.update()
+        time.sleep(0.1)
+        self.root.update()
+        self.assertEqual(app.page.total, self.facts["total"])  # still browsing
+        # Coalesce rapid keystrokes: only the last query should remain
+        applied = []
+        orig = app._apply_search
+
+        def wrap(page, ms):
+            applied.append(" ".join(page.terms))
+            return orig(page, ms)
+        app._apply_search = wrap
+        app.q_var.set("lan")
+        app._on_query_key(ev)
+        app.q_var.set("lant")
+        app._on_query_key(ev)
+        app.q_var.set("lantern")
+        app._on_query_key(ev)
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            self.root.update()
+            if app.page and app.page.terms and "lantern" in " ".join(app.page.terms):
+                break
+            time.sleep(0.03)
+        self.root.update()
+        self.assertEqual(app.page.total, 3)
+        # Every applied live result should be for the latest query, never an older fragment
+        self.assertTrue(applied)
+        self.assertTrue(applied and all(q.strip().lower() == "lantern" for q in applied), applied)
+        # A stale apply is ignored
+        stale_seq = app.live.seq - 1 if app.live.seq else 0
+        self.assertFalse(app.live.is_current(stale_seq))
+        # Enter still searches even 1–2 letters
+        app.q_var.set("lo")
+        app.run_search()
+        self.root.update()
+        self.assertGreater(app.page.total, 0)
+        # Turning live search off blocks as-you-type
+        app.live.enabled = False
+        before = app.page.total
+        app.q_var.set("lantern")
+        token, schedule = app.live.poke("lantern")
+        self.assertFalse(schedule)
+
+    def test_settings_has_monospace_live_search_and_recents(self):
+        app = self.opened()
+        app.settings.remember_database(self.db_path)
+        app.settings.save()
+        dlg = app.open_settings()
+        self.root.update()
+        t = texts(dlg.win)
+        self.assertTrue(any("monospaced" in x.lower() or "Monospace" in x for x in t), t)
+        self.assertTrue(any("Search as you type" in x for x in t), t)
+        self.assertTrue(any("Recent databases" in x for x in t), t)
+        self.assertTrue(any(self.db_path in x or self.db_path[-40:] in x or self.db_path in "".join(t) for x in t) or
+                        any(self.db_path[-30:] in x for x in t), t)
+        dlg.v_mono.set(True)
+        dlg.v_live.set(False)
+        dlg.ok()
+        self.root.update()
+        self.assertTrue(app.settings.monospace_body)
+        self.assertFalse(app.settings.live_search)
+        self.assertFalse(app.live.enabled)
 
 
 class ScalingTests(GuiCase):
