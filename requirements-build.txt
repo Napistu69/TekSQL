@@ -1,2 +1,6 @@
 -r requirements.txt
 pyinstaller==6.22.3
+pytest==9.2.0
+# Only for regenerating the icon from assets/icon.svg (tools/make_icon.py) and the screenshots. Not needed to run or build the app.
+cairosvg
+pillow

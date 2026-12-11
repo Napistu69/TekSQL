@@ -1,2 +1,2 @@
-# Runtime (tkinter and sqlite3 ship with the python.org Windows installer)
-Pillow==13.0.0
+# Runtime. Qt for Python (LGPL, used as an unmodified library) draws the windows. SQLite comes with Python.
+PySide6-Essentials==6.12.1
