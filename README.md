@@ -43,8 +43,8 @@ file is byte-for-byte identical after use.
 | ![Narrow window](docs/shots/narrow.png) | ![Large text](docs/shots/large-text.png) |
 
 ## Install
-**Windows:** download the TekSQL zip from the
-[Releases page](https://github.com/Napistu69/TekTribe-Oracle-Viewer/releases) once version 0.2.0 is published,
+**Windows:** download `TekSQL-0.2.0-win64.zip` from the
+[Releases page](https://github.com/Napistu69/TekTribe-Oracle-Viewer/releases),
 unzip it anywhere, and double-click `TekSQL.exe` inside the folder. There is no installer. The licence files
 `LICENSE` and `NOTICE` are beside `TekSQL.exe`. The exe isn't code-signed, so Windows SmartScreen may say
 "unknown publisher": choose *More info*, then *Run anyway*.

@@ -2,7 +2,7 @@
 
 All notable changes to TekSQL (formerly TekTribe Oracle Viewer). Versions follow [semantic versioning](https://semver.org/).
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-11
 New name and new look: TekSQL, in the TekTribe glass style.
 
 ### Changed
