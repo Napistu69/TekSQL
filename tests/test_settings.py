@@ -233,7 +233,7 @@ def test_windows_build_copies_what_the_tests_need_and_puts_licences_beside_the_e
 
 def test_windows_build_leaves_out_what_teksql_does_not_use():
     spec = read("teksql.spec")
-    for name in ('"tkinter"', '"PIL"', '"PySide6.QtNetwork"', '"opengl32sw.dll"'):
+    for name in ('"tkinter"', '"PIL"', '"PySide6.QtNetwork"', '"opengl32sw.dll"', '"qt6network.dll"', '"qtuiotouchplugin.dll"'):
         assert name in spec, name
     assert 'name="TekSQL"' in spec and "NOTICE" in spec and "LICENSE" in spec
 

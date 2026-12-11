@@ -42,8 +42,10 @@ a = Analysis(
               "PIL", "cairosvg", "cairocffi"],
     noarchive=False,
 )
-# Not needed: Qt's software OpenGL fallback (20 MB; TekSQL draws with the normal raster painter).
-DROP = {"opengl32sw.dll"}
+# Not needed: Qt's software OpenGL fallback (20 MB; TekSQL draws with the normal raster painter), and the TUIO
+# touch plugin, whose only job is to drag Qt6Network.dll in (a first Windows build showed that DLL still shipped even
+# with the QtNetwork module excluded). Normal touch and pen input go through the Windows plugin and are unaffected.
+DROP = {"opengl32sw.dll", "qtuiotouchplugin.dll", "qt6network.dll"}
 a.binaries = [b for b in a.binaries if os.path.basename(b[0]).lower() not in DROP]
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
