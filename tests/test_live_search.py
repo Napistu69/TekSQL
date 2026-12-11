@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-from oracle_viewer.live_search import LIVE_DEBOUNCE_MS, LIVE_MIN_CHARS, LiveSearch, should_live_run  # noqa: E402
+from teksql.live_search import LIVE_DEBOUNCE_MS, LIVE_MIN_CHARS, LiveSearch, should_live_run  # noqa: E402
 
 
 class LiveSearchHelperTests(unittest.TestCase):

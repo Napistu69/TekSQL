@@ -1,4 +1,4 @@
-"""Tiny local JSON config (last database, recent databases, behaviour settings). No network, no telemetry.
+"""Tiny local JSON config (last database, recent databases, behaviour settings). No network and no telemetry of any kind.
 
 The file never goes beside the app: TekSQL is often kept in a protected folder (C:\\TekTribe\\Tools), and a viewer
 should not write anything there. It lives in %APPDATA%\\TekTribe\\TekSQL, next to appearance.json (the look).

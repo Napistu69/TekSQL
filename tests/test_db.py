@@ -20,11 +20,11 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 from make_fixture import build  # noqa: E402
-from oracle_viewer.oracle_db import (DOC_KEY, STANDARD_REL, Filter, FoundDb, MissingFileError,  # noqa: E402
+from teksql.oracle_db import (DOC_KEY, STANDARD_REL, Filter, FoundDb, MissingFileError,  # noqa: E402
                                      MultipleDatabasesError, NotChromaError, OracleDB, OracleDbError,
                                      find_chroma_db, highlight_spans, inspect_chroma, make_snippet,
                                      scan_for_chroma, skip_dir, split_terms)
-from oracle_viewer.describe import describe, details_text, ordered_fields  # noqa: E402
+from teksql.describe import describe, details_text, ordered_fields  # noqa: E402
 
 MIRROR = os.environ.get(
     "ORACLE_VIEWER_TEST_DB",
@@ -93,7 +93,7 @@ class ReadOnlyTests(FixtureCase):
     def test_source_has_no_write_statements(self):
         """A safety net: the DB layer's source never contains a statement that could change a database."""
         import re
-        with open(os.path.join(ROOT, "oracle_viewer", "oracle_db.py"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "teksql", "oracle_db.py"), encoding="utf-8") as fh:
             src = fh.read()
         code = "\n".join(l for l in src.splitlines() if not l.strip().startswith("#"))
         code = re.sub(r'""".*?"""', "", code, flags=re.S)
