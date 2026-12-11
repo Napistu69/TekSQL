@@ -1,6 +1,38 @@
 # Changelog
 
-All notable changes to TekTribe Oracle Viewer. Versions follow [semantic versioning](https://semver.org/).
+All notable changes to TekSQL (formerly TekTribe Oracle Viewer). Versions follow [semantic versioning](https://semver.org/).
+
+## [0.2.0] - Unreleased
+New name and new look: TekSQL, in the TekTribe glass style.
+
+### Changed
+- **New name: TekSQL.** The app, the window title, the exe (`TekSQL.exe`) and the Windows taskbar name now say
+  TekSQL. The title shows "Tek" in the theme's gold and "SQL" in its ember red. About names the former name,
+  TekTribe Oracle Viewer. The GitHub repository keeps its old name, `Napistu69/TekTribe-Oracle-Viewer`.
+- **Glass look.** The windows are rebuilt with the TekTribe glass kit (PySide6 / Qt), the same look as TekGrab and
+  TekPad: frosted panels over a warm gradient, with Settings inside the window. **TekTribe Ember** is the default
+  theme, and you can pick other themes or your own colours in Settings → Appearance.
+- **Warm icon.** A gold database with an ember-red magnifying glass replaces the old emerald-eyed magnifying glass.
+- **Settings moved** to `%APPDATA%\TekTribe\TekSQL`. The first start reads the old Oracle Viewer settings once
+  (last database, recent databases, search choices, text font, size and scale) and never changes the old file.
+- **Big-text layout.** In a narrow window the results stack above the passage. At large text and high scale, long
+  labels switch to short forms and rows wrap, so nothing overlaps or gets cut. Message boxes now fit inside the
+  window at 28 pt and 200%.
+- **Build.** The Windows build makes a `TekSQL` folder with `LICENSE` and `NOTICE` beside `TekSQL.exe`. The GitHub
+  workflow now only runs the tests and builds; it can read the repository but never changes it or publishes a
+  release.
+- The screens now use Qt instead of tkinter and Pillow. SQLite, the database reader, still comes with Python.
+
+### Kept
+- Every Oracle Viewer 0.1.0 feature: read-only opening, Find database in folder with a progress window you can
+  cancel and a picker, Recent databases, reopening the last database, plain-English messages, snapshot note,
+  collections with counts, all / any / phrase matching, ordering, stackable filters, live search, paging, arrow
+  keys, highlighted excerpts, the passage with all its fields, the three copy buttons, monospace text, results per
+  page, remember window, the update check (off by default), About with Copy details, and the GitHub and
+  overseer.ae links.
+
+### Not yet
+- Search by meaning (vector search). Planned for a later version.
 
 ## [0.1.0] - 2026-12-05
 First working version.
