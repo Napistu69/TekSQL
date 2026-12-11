@@ -366,7 +366,7 @@ class OracleDB:
             raise LockedError(f"I couldn't read the file ({exc.strerror or exc}):\n{path}")
         if head != b"SQLite format 3\x00":
             raise NotChromaError(f"This isn't a database file I understand:\n{path}\n\n"
-                                 "Oracle Viewer opens a Chroma database file (usually named chroma.sqlite3).")
+                                 "TekSQL opens a Chroma database file (usually named chroma.sqlite3).")
 
         # A database in WAL mode would make SQLite create -wal / -shm files next to it even for a read-only open.
         # That is a write to the user's folder, so for WAL files we only connect normally when a running program
@@ -405,7 +405,7 @@ class OracleDB:
         if missing:
             conn.close()
             raise NotChromaError("This is a database, but not a Chroma one (it has no "
-                                 + ", ".join(sorted(missing)) + f" table):\n{path}\n\nOracle Viewer opens chroma.sqlite3.")
+                                 + ", ".join(sorted(missing)) + f" table):\n{path}\n\nTekSQL opens chroma.sqlite3.")
         conn.create_function("contains", 2, _contains, deterministic=True)
         return cls(path, conn, immutable, stale)
 
