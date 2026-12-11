@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QStackedWidget, QVBoxLa
 
 from . import mica
 from .background import make_backdrop, mica_backdrop
+from .flowlayout import FlowLayout
 from .icons import draw_icon
 from .manager import css_color, manager
 from .settings_kit import APPEARANCE, PreviewText, Section, SettingsPanel
@@ -82,8 +83,7 @@ class MessageOverlay(QWidget):
         row = QHBoxLayout()
         row.addStretch(1)
         self.panel = GlassPanel("panel", 18)
-        self.panel.setMaximumWidth(round(620 * k))
-        self.panel.setMinimumWidth(round(420 * k))
+        self._fit_panel()
         row.addWidget(self.panel, 10)
         row.addStretch(1)
         outer.addLayout(row)
@@ -100,16 +100,29 @@ class MessageOverlay(QWidget):
             self.body.setTextInteractionFlags(Qt.TextBrowserInteraction)
         v.addWidget(self.body)
         v.addSpacing(round(6 * k))
-        brow = QHBoxLayout()
-        brow.addStretch(1)
+        brow = FlowLayout(spacing=round(10 * min(k, 2.5)))   # buttons wrap at big text instead of overflowing
         self.buttons = []
         for text, variant, cb in spec.buttons or [("OK", "primary", None)]:
             b = button(text, variant)
+            b.keep_full_text = True
             b.clicked.connect(lambda _=False, c=cb: self._finish(c))
             brow.addWidget(b)
             self.buttons.append(b)
         v.addLayout(brow)
         self.setFocusPolicy(Qt.StrongFocus)
+
+    def _fit_panel(self):
+        """TekSQL: never wider than the window. At 28 pt / 200% the old fixed 420-620 px (times the text factor)
+        was wider than a 2100 px window, so the message and its buttons ran off the side."""
+        k = mgr().base_px / 14
+        host = self.width() or (self.parentWidget().width() if self.parentWidget() is not None else 0)
+        room = max(200, host - 2 * round(24 * min(k, 2.5))) if host else round(620 * k)
+        self.panel.setMaximumWidth(min(round(620 * k), room))
+        self.panel.setMinimumWidth(min(round(420 * k), room))
+
+    def resizeEvent(self, e):
+        self._fit_panel()
+        super().resizeEvent(e)
 
     def _finish(self, cb):
         self._on_close()

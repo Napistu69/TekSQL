@@ -8,14 +8,20 @@ import sys
 
 
 def diagnose(out_path=None, db_path=None):
-    from oracle_viewer import APP_VERSION, config
-    from oracle_viewer.oracle_db import OracleDB, OracleDbError
-    from oracle_viewer.settings import Settings
+    from teksql import APP_NAME, APP_VERSION, config
+    from teksql.oracle_db import OracleDB, OracleDbError
+    from teksql.settings import Settings
 
     s = Settings.load()
     path = db_path or s.database_path
-    report = {"version": APP_VERSION, "frozen": bool(getattr(sys, "frozen", False)),
+    report = {"app": APP_NAME, "version": APP_VERSION, "frozen": bool(getattr(sys, "frozen", False)),
               "meipass": getattr(sys, "_MEIPASS", None), "config_path": config.config_path(), "database": path or None}
+    try:   # prove the Qt parts the window needs are inside the build (no window is opened)
+        import PySide6
+        from PySide6 import QtGui, QtWidgets  # noqa: F401
+        report["pyside6"] = PySide6.__version__
+    except ImportError as exc:
+        report["pyside6"] = f"missing: {exc}"
     if path:
         try:
             db = OracleDB.open(path)
@@ -43,5 +49,5 @@ if __name__ == "__main__":
         i = args.index("--diagnose")
         diagnose(args[i + 1] if len(args) > i + 1 else None, db)
     else:
-        from oracle_viewer.gui import main
-        main()
+        from teksql.gui.app import main
+        sys.exit(main())
