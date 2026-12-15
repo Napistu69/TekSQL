@@ -87,7 +87,7 @@ class Settings:
 
 def legacy_look() -> dict:
     """Font, text size and UI scale from an Oracle Viewer 0.1 config, for appearance.json. {} if there is none.
-    The old colour themes (Emerald forest and friends) are not carried over: TekSQL starts on TekTribe Ember."""
+    The old colour themes (Emerald forest and friends) are not carried over: TekSQL starts on Ember."""
     raw = config.legacy().get("settings")
     if not isinstance(raw, dict):
         return {}

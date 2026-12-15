@@ -1,4 +1,4 @@
-"""Make the README screenshots in docs/shots/ (TekTribe Ember theme), offscreen. Developer tool.
+"""Make the README screenshots in docs/shots/ (Ember theme), offscreen. Developer tool.
 
     QT_QPA_PLATFORM=offscreen python tools/make_shots.py
 Uses a throwaway settings folder and the invented sample database from tests/make_fixture.py, so your own
@@ -45,7 +45,7 @@ def window(db, width, height, font_size=10, ui_scale=100):
     from teksql.gui.theme import Appearance, ThemeManager, set_manager
     from teksql.gui.window import TekSQLWindow
     from teksql.settings import Settings
-    set_manager(ThemeManager(Appearance(theme="tektribe", font_size=font_size, ui_scale=ui_scale),
+    set_manager(ThemeManager(Appearance(theme="ember", font_size=font_size, ui_scale=ui_scale),
                              os.path.join(TMP, "appearance.json")))
     win = TekSQLWindow(Settings(), autoload=False, startup_checks=False)
     win.resize(width, height)

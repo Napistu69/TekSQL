@@ -17,8 +17,8 @@ shows them like this:
 Any other collection is shown under its real name.
 
 > **New name, same app.** This started as *TekTribe Oracle Viewer*. In 0.2.0 it moved to the new TekTribe glass look
-> and got the short Tek-name **TekSQL**. The GitHub repository keeps its old name for now
-> (`Napistu69/TekTribe-Oracle-Viewer`), so old links still work.
+> and got the short Tek-name **TekSQL**. The GitHub repository is now `Napistu69/TekSQL`; the old
+> `Napistu69/TekTribe-Oracle-Viewer` address redirects there, so old links still work.
 
 **TekSQL only ever reads.** It cannot change, repair or delete anything in your database. A test checks that the
 file is byte-for-byte identical after use.
@@ -44,7 +44,7 @@ file is byte-for-byte identical after use.
 
 ## Install
 **Windows:** download `TekSQL-0.2.0-win64.zip` from the
-[Releases page](https://github.com/Napistu69/TekTribe-Oracle-Viewer/releases),
+[Releases page](https://github.com/Napistu69/TekSQL/releases),
 unzip it anywhere, and double-click `TekSQL.exe` inside the folder. There is no installer. The licence files
 `LICENSE` and `NOTICE` are beside `TekSQL.exe`. The exe isn't code-signed, so Windows SmartScreen may say
 "unknown publisher": choose *More info*, then *Run anyway*.
@@ -101,7 +101,7 @@ TekSQL explains in plain words and nothing is harmed:
 ## Settings and the look
 Settings (`Ctrl+,`) has four parts: **General** (live search, results per page, monospaced text, remember the
 window), **Database** (change the database, reopen the last one on start, recent databases), **Appearance** (the
-TekTribe glass themes, starting with TekTribe Ember, plus text size, interface scale and your own colours) and
+TekTribe glass themes, starting with Ember and Jungle, plus text size, interface scale and your own colours) and
 **Updates**.
 
 | Settings | About |
@@ -110,7 +110,7 @@ TekTribe glass themes, starting with TekTribe Ember, plus text size, interface s
 
 **Your old settings:** TekSQL keeps its settings in `%APPDATA%\TekTribe\TekSQL`. The first time it starts it reads
 your Oracle Viewer settings once (last database, recent databases, search choices, and the text font, size and
-scale) and never changes the old file. The old colour theme isn't carried over; TekSQL starts in TekTribe Ember,
+scale) and never changes the old file. The old colour theme isn't carried over; TekSQL starts in Ember,
 and you can pick another look in Settings → Appearance.
 
 **About** (`F1`) shows the version, the old name, the licence, which database is open, where settings are stored,
@@ -165,4 +165,4 @@ teksql.spec               PyInstaller: one folder, windowed, no UPX
 - **Reading the database:** SQLite, public domain, through Python's own `sqlite3` module.
 - The full licence details are in the [NOTICE](NOTICE) file, which also goes next to `TekSQL.exe` in a release.
 
-MIT licensed. Built for the TekTribe. [GitHub](https://github.com/Napistu69/TekTribe-Oracle-Viewer) · [overseer.ae](https://overseer.ae)
+MIT licensed. Built for the TekTribe. [GitHub](https://github.com/Napistu69/TekSQL) · [overseer.ae](https://overseer.ae)

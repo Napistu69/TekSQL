@@ -106,7 +106,7 @@ def test_old_look_is_handed_over_once_without_the_old_green_theme(old_config, is
     assert legacy_look() == {"font_family": "", "font_size": 14, "ui_scale": 150}
     assert hand_over_legacy_look(str(isolated_config)) is True
     ap = Appearance.load(isolated_config / "appearance.json")
-    assert (ap.font_size, ap.ui_scale, ap.theme, ap.custom_accent) == (14, 150, "tektribe", "")
+    assert (ap.font_size, ap.ui_scale, ap.theme, ap.custom_accent) == (14, 150, "ember", "")
     (isolated_config / "appearance.json").write_text(json.dumps({"font_size": 20}), encoding="utf-8")
     assert hand_over_legacy_look(str(isolated_config)) is False          # never overwrites a look of its own
     assert Appearance.load(isolated_config / "appearance.json").font_size == 20
@@ -179,14 +179,14 @@ def test_no_telemetry():
 
 def test_the_app_is_called_teksql_and_says_where_it_came_from():
     assert APP_NAME == "TekSQL" and APP_FORMER_NAME == "TekTribe Oracle Viewer"
-    assert GITHUB_REPO == "Napistu69/TekTribe-Oracle-Viewer"          # the repo keeps its old name for now
+    assert GITHUB_REPO == "Napistu69/TekSQL"
     readme = read("README.md")
     assert "TekSQL" in readme and APP_FORMER_NAME in readme and GITHUB_REPO in readme
     assert "Chroma" in readme and "chroma.sqlite3" in readme
 
 
 def test_project_links():
-    assert URL_GITHUB == "https://github.com/Napistu69/TekTribe-Oracle-Viewer"
+    assert URL_GITHUB == "https://github.com/Napistu69/TekSQL"
     assert URL_OVERSEER == "https://overseer.ae"
 
 

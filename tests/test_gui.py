@@ -33,7 +33,7 @@ def test_split_title_is_gold_tek_and_ember_sql(make_window):
     win = make_window()
     from teksql.gui.theme.manager import manager
     t = manager().theme
-    assert (t.action.lower(), t.danger.lower()) == ("#d9a441", "#e5573b")        # TekTribe Ember
+    assert (t.action.lower(), t.danger.lower()) == ("#d9a441", "#e5573b")        # Ember
     for title in (win.titlebar.title, win.pages["about"].title):
         assert title.parts() == ("Tek", "SQL")
         assert '<span style="color:#d9a441">Tek</span><span style="color:#e5573b">SQL</span>' in title.text()
@@ -389,7 +389,7 @@ def test_about_links_open_the_project_pages(make_window, monkeypatch):
     about.ov.click()
     win.page.gh.click()
     win.page.ov.click()
-    assert opened == ["https://github.com/Napistu69/TekTribe-Oracle-Viewer", "https://overseer.ae"] * 2
+    assert opened == ["https://github.com/Napistu69/TekSQL", "https://overseer.ae"] * 2
 
 
 def test_about_shows_version_former_name_and_copies_details(make_window, fixture_db):

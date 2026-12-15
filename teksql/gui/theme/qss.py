@@ -18,10 +18,10 @@ QLabel[role="dim"] { color: $text_dim; }
 QLabel[role="faint"] { color: $text_faint; font-size: ${small}px; }
 QLabel[role="caption"] { color: $text_dim; font-size: ${small}px; }
 QLabel[role="mono"] { font-family: "$mono"; font-size: ${small}px; color: $text_dim; }
-QLabel[role="accent"] { color: $accent; font-size: ${small}px; }
+QLabel[role="accent"] { color: $accent_fg; font-size: ${small}px; }
 QLabel[role="eyebrow"] { color: $text_faint; font-size: ${tiny}px; font-weight: 600; letter-spacing: 1px; }
 QLabel[chip] { border-radius: ${chip_r}px; padding: 2px 10px; font-size: ${tiny}px; font-weight: 600; border: 1px solid transparent; }
-QLabel[chip="accent"] { background: $accent_soft; color: $accent; border-color: $accent_soft; }
+QLabel[chip="accent"] { background: $accent_soft; color: $accent_fg; border-color: $accent_soft; }
 QLabel[chip="warn"] { background: $hover_bg; color: $warn; border-color: $border; }
 QLabel[chip="danger"] { background: $hover_bg; color: $danger; border-color: $border; }
 QLabel[chip="dim"] { background: $hover_bg; color: $text_dim; }

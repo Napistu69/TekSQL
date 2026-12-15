@@ -730,11 +730,11 @@ class NavButton(KbdFocus, QAbstractButton):
             p.setPen(Qt.NoPen)
             p.drawRoundedRect(r, rad, rad)
         if self.ring():
-            p.setPen(QPen(QColor(t.accent), 1.5))
+            p.setPen(QPen(QColor(t.accent_fg), 1.5))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(r, rad, rad)
         sel = self.isChecked()
-        col = QColor(t.accent) if (sel and not self.compact) else (QColor(t.text) if sel or self.underMouse() else css_color(t.text_dim))
+        col = QColor(t.accent_fg) if (sel and not self.compact) else (QColor(t.text) if sel or self.underMouse() else css_color(t.text_dim))
         isz = round(mgr().base_px * 1.3)
         ix = r.center().x() - isz / 2 if self.icon_only_mode else r.left() + 12
         draw_icon(p, self.icon_name, QRectF(ix, r.center().y() - isz / 2, isz, isz), col, 1.7)
@@ -751,7 +751,7 @@ class NavButton(KbdFocus, QAbstractButton):
             p.setPen(Qt.NoPen)
             p.setBrush(css_color(t.accent_soft, 1.4))
             p.drawRoundedRect(br, br.height() / 2, br.height() / 2)
-            p.setPen(QColor(t.accent))
+            p.setPen(QColor(t.accent_fg))
             p.drawText(br, Qt.AlignCenter, self.badge)
         p.end()
 

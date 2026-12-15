@@ -24,7 +24,7 @@ from ..oracle_db import (DB_NAME, FRIENDLY, Filter, MultipleDatabasesError, Orac
                          highlight_spans, scan_for_chroma)
 from ..settings import Settings
 from . import settings_pages
-from .pages import COMPACT, FIND_LONG, FIND_SHORT, MODE_LABELS, ORDER_LABELS, ORDER_SHORT, TITLE_ROLES, AboutPage, DatabasePicker, FilterRow, SearchPage, result_html
+from .pages import COMPACT, FIND_LONG, FIND_SHORT, MODE_LABELS, ORDER_LABELS, ORDER_SHORT, title_roles, AboutPage, DatabasePicker, FilterRow, SearchPage, result_html
 from .parts import esc, marked, solid
 from .theme import fonts
 from .theme.layout import px
@@ -120,7 +120,7 @@ class TekSQLWindow(GlassShell):
     def on_built(self):
         tb = getattr(self, "titlebar", None)
         if tb is not None and hasattr(tb.title, "first_role"):
-            tb.title.first_role, tb.title.second_role = TITLE_ROLES
+            tb.title.first_role, tb.title.second_role = title_roles()
             tb.title._refresh()
         if self.picker is not None:          # the picker was a child of the old widgets' window; keep it on top
             self.picker.setGeometry(self.rect())

@@ -3,9 +3,10 @@ settings overlay with its Appearance page. App-agnostic: nothing here imports th
 See docs/GLASS_KIT.md."""
 from .custom import build_theme, contrast_issues
 from .manager import ThemeManager, css_color, install, manager, set_manager
-from .palette import (APPEARANCE_FILE, CHARCOAL_GLASS, COLOUR_ROWS, DEFAULT_THEME, TEAL_GLASS, TEKTRIBE_EMBER, THEMES,
+from .palette import (APPEARANCE_FILE, CHARCOAL_GLASS, COLOUR_ROWS, DEFAULT_THEME, EMBER, JUNGLE, LEGACY_THEME_KEYS, TEAL_GLASS,
+                      TEKTRIBE_EMBER, THEMES,
                       Appearance, Theme)
 
-__all__ = ["APPEARANCE_FILE", "Appearance", "CHARCOAL_GLASS", "COLOUR_ROWS", "DEFAULT_THEME", "TEAL_GLASS", "TEKTRIBE_EMBER",
+__all__ = ["APPEARANCE_FILE", "Appearance", "CHARCOAL_GLASS", "COLOUR_ROWS", "DEFAULT_THEME", "EMBER", "JUNGLE", "LEGACY_THEME_KEYS", "TEAL_GLASS", "TEKTRIBE_EMBER",
            "THEMES", "Theme", "ThemeManager", "build_theme", "contrast_issues", "css_color", "install", "manager",
            "set_manager"]

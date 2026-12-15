@@ -14,7 +14,8 @@
 param(
   [string]$BuildRoot = (Join-Path $env:USERPROFILE "TekTribeTools\build-teksql"),
   [string]$Python = "py",
-  [switch]$RunTests
+  [switch]$RunTests,
+  [switch]$SkipInstaller
 )
 $ErrorActionPreference = "Stop"
 $Src = $PSScriptRoot
@@ -38,7 +39,7 @@ $Dist = Join-Path $BuildRoot "dist"
 New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
 if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }   # only our own copy under BuildRoot
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
-foreach ($item in @("app.py", "teksql", "assets", "tests", "tools", "teksql.spec",
+foreach ($item in @("app.py", "teksql", "assets", "tests", "tools", "teksql.spec", "packaging",
                     "requirements.txt", "requirements-build.txt",
                     "LICENSE", "NOTICE", "CHANGELOG.md", "README.md", "build_windows.ps1", ".github")) {
   Copy-Item -Recurse -Force (Join-Path $Src $item) $Work
@@ -71,7 +72,7 @@ if ($code -ne 0) { throw "PyInstaller failed" }
 foreach ($f in @("LICENSE", "NOTICE")) { Copy-Item -Force (Join-Path $Work $f) (Join-Path $Dist "TekSQL\$f") }
 
 $Exe = Join-Path $Dist "TekSQL\TekSQL.exe"
-$Diag = Join-Path $Dist "TekSQL\diagnose.json"
+$Diag = Join-Path $Dist "diagnose.json"          # outside the app folder, so it never ends up in the zip or installer
 Start-Process -FilePath $Exe -ArgumentList @("--diagnose", "`"$Diag`"") -Wait   # windowed exe: wait for it
 $hash = (Get-FileHash -Algorithm SHA256 $Exe).Hash
 $size = "{0:N1} MB" -f ((Get-Item $Exe).Length / 1MB)
@@ -79,3 +80,9 @@ Write-Host ""
 Write-Host "Built: $Exe ($size)" -ForegroundColor Cyan
 Write-Host "SHA-256: $hash"
 if (Test-Path $Diag) { Get-Content $Diag }
+
+# The release set: Windows Installer, portable zip (the whole TekSQL folder) and SHA256SUMS.txt, in <BuildRoot>\release.
+$Version = (& $Py -c "import sys; sys.path.insert(0, r'$Work'); from teksql import APP_VERSION; print(APP_VERSION)").Trim()
+$Release = Join-Path $BuildRoot "release"
+& (Join-Path $Work "packaging\make_release.ps1") -AppDir (Join-Path $Dist "TekSQL") -Version $Version -OutDir $Release -SkipInstaller:$SkipInstaller
+Write-Host "Release files: $Release" -ForegroundColor Cyan

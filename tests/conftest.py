@@ -61,7 +61,7 @@ def flush_deletes():
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
-def look(isolated_config, font_size=10, ui_scale=100, theme="tektribe"):
+def look(isolated_config, font_size=10, ui_scale=100, theme="ember"):
     """Set the glass kit's look (theme, text size in points, interface scale in %) for the next window."""
     from teksql.gui.theme import Appearance, ThemeManager, set_manager
     set_manager(ThemeManager(Appearance(theme=theme, font_size=font_size, ui_scale=ui_scale),

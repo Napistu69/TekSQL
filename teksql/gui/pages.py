@@ -25,7 +25,14 @@ from .theme.layout import SideBySide, pad, px, scroll_page, scrolled
 from .theme.manager import css_color, manager
 from .theme.widgets import (AppMark, ElidedLabel, FitCombo, GlassPanel, button, ibutton, icon_only, label)
 
-TITLE_ROLES = ("action", "danger")          # "Tek" in the theme's gold button colour, "SQL" in its ember red
+TITLE_ROLES = ("action", "danger")          # Ember: "Tek" in the theme's gold button colour, "SQL" in its ember red
+THEME_TITLE_ROLES = {"jungle": ("action", "text")}   # Jungle: "Tek" in spring green #00FF7F, "SQL" in white
+
+
+def title_roles() -> tuple[str, str]:
+    """The two colours of the split title for the current theme (the same pairs TekCast uses)."""
+    from .theme import manager
+    return THEME_TITLE_ROLES.get(manager().appearance.theme, TITLE_ROLES)
 MODE_LABELS = {"all": "all words", "any": "any word", "phrase": "exact phrase"}
 ORDER_LABELS = {"best": "best match first", "oldest": "oldest first", "newest": "newest first"}
 OPS = ("is", "contains")
@@ -37,7 +44,7 @@ ORDER_SHORT = {"best": "best match", "oldest": "oldest", "newest": "newest"}
 
 
 def title_widget(role: str | None = None) -> SplitTitle:
-    t = SplitTitle("Tek", "SQL", first_role=TITLE_ROLES[0], second_role=TITLE_ROLES[1])
+    t = SplitTitle("Tek", "SQL", first_role=title_roles()[0], second_role=title_roles()[1])
     if role:
         t.setProperty("role", role)
     return t

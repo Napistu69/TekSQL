@@ -3,8 +3,8 @@
 No Qt imports here, so this file can be tested and read without a display.
 
 The built-in TekTribe themes are the glass versions of the colour themes the other TekTribe tools offer
-(Emerald forest, Forest, Void, High contrast) plus a new warm default, TekTribe Ember. Hex values for the accent
-and button colours come straight from those tools' theme.py.
+(Emerald forest, Forest, Void, High contrast), the warm default "Ember" and "Jungle" (Napištu's preset: text
+#FFFFFF, accent #005500, background #00AA00, buttons #00FF7F, as deep forest-green glass).
 """
 from __future__ import annotations
 
@@ -65,6 +65,11 @@ class Theme:
     select_bg: str
     menu_bg: str         # opaque colour for combo popups
     scrim: str           # rgba css behind modals
+    accent_fg: str = ""  # accent used as TEXT/ICON colour on glass ("" = same as accent). Jungle: #00FF7F
+
+    def __post_init__(self):
+        if not self.accent_fg:
+            object.__setattr__(self, "accent_fg", self.accent)
 
 
 def _theme(**kw) -> Theme:
@@ -80,8 +85,8 @@ def _theme(**kw) -> Theme:
     return Theme(**kw)
 
 
-TEKTRIBE_EMBER = _theme(
-    key="tektribe", label="TekTribe Ember", tagline="Deep dark with ember and gold",
+EMBER = _theme(
+    key="ember", label="Ember", tagline="Deep dark with ember and gold",
     base="#0C0805", base_top="#1A100A", base_bottom="#070402",
     glows=((0.12, 0.10, 0.55, "#B5481B", 205), (0.90, 0.25, 0.50, "#B8741F", 185),
            (0.60, 1.00, 0.62, "#8E2A12", 170), (0.45, 0.50, 0.30, "#E8B85A", 58)),
@@ -203,9 +208,31 @@ TEAL_GLASS = _theme(
     menu_bg="#0a3036", scrim="rgba(2,18,20,0.58)",
 )
 
-THEMES: dict[str, Theme] = {t.key: t for t in (TEKTRIBE_EMBER, EMERALD_GLASS, FOREST_GLASS, VOID_GLASS, CONTRAST_GLASS,
+JUNGLE = _theme(
+    key="jungle", label="Jungle", tagline="Deep forest-green glass",
+    base="#003F00", base_top="#00AA00", base_bottom="#002A00",
+    glows=((0.12, 0.10, 0.58, "#00C400", 190), (0.90, 0.28, 0.50, "#007A00", 190),
+           (0.55, 1.00, 0.62, "#004D00", 170), (0.45, 0.50, 0.30, "#00FF7F", 46)),
+    ribbon=("#00FF7F", "#7CFFB8"),
+    panel_tint="#001800", panel_alpha=120, sidebar_tint="#001200", sidebar_alpha=150,
+    border="rgba(0,255,127,0.30)", border_hot="rgba(0,255,127,0.70)", glow_always=True,
+    text="#FFFFFF", text_dim="#D2F2D2", text_faint="#A6D8A6",
+    accent="#005500", accent_hover="#007000", accent_press="#004000", accent_text="#FFFFFF",
+    accent_soft="rgba(0,85,0,0.45)",
+    action="#00FF7F", action_hover="#5CFFAB", action_press="#00D96B", action_text="#062B12",
+    underline=("#00FF7F", "#7CFFB8", "#FFD166"),
+    ok="#00FF7F", warn="#FFD166", danger="#FF8A63",
+    field_bg="rgba(0,20,0,0.50)", field_border="rgba(0,255,127,0.32)",
+    hover_bg="rgba(0,255,127,0.12)", select_bg="rgba(0,85,0,0.55)",
+    menu_bg="#003300", scrim="rgba(0,16,0,0.60)", accent_fg="#00FF7F",
+)
+
+TEKTRIBE_EMBER = EMBER          # old name, kept for code that still says it
+
+THEMES: dict[str, Theme] = {t.key: t for t in (EMBER, JUNGLE, EMERALD_GLASS, FOREST_GLASS, VOID_GLASS, CONTRAST_GLASS,
                                                TEAL_GLASS, CHARCOAL_GLASS)}
-DEFAULT_THEME = "tektribe"
+DEFAULT_THEME = "ember"
+LEGACY_THEME_KEYS = {"tektribe": "ember"}     # "TekTribe Ember" is now just "Ember"; old settings still load
 
 FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT = 7, 28, 10      # points, same as the other TekTribe tools
 UI_SCALE_CHOICES = (100, 125, 150, 175, 200)                      # percent; 0 = Auto
@@ -249,8 +276,9 @@ class Appearance:
         a = cls()
         if not isinstance(data, dict):
             return a
-        if data.get("theme") in THEMES:
-            a.theme = data["theme"]
+        theme = LEGACY_THEME_KEYS.get(data.get("theme"), data.get("theme"))
+        if theme in THEMES:
+            a.theme = theme
         if isinstance(data.get("background"), bool):
             a.background = data["background"]
         if isinstance(data.get("dim"), int) and not isinstance(data["dim"], bool):
