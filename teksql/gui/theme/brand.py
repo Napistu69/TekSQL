@@ -19,7 +19,7 @@ TITLE_ROLES = ("accent", "action", "text", "text_dim")
 
 def role_colour(role: str) -> QColor:
     t = manager().theme
-    if role == "accent":          # accent as a text colour: Jungle's accent #005500 is too dark on its green glass
+    if role == "accent":          # accent as a text colour: Jungle's accent #55FF00 is bright enough to read on its green glass
         return QColor(t.accent_fg)
     return QColor(getattr(t, role, t.accent))
 

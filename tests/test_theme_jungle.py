@@ -15,8 +15,8 @@ def test_default_theme_is_called_ember():
 def test_jungle_has_napistus_colours():
     j = THEMES["jungle"]
     assert j.label == "Jungle"
-    assert (j.text, j.accent, j.base_top, j.action) == ("#FFFFFF", "#005500", "#00AA00", "#00FF7F")
-    assert j.accent_fg == "#00FF7F"            # accent drawn as text uses the bright green, not #005500 on green glass
+    assert (j.text, j.accent, j.base_top, j.action) == ("#FFFFFF", "#55FF00", "#00AA00", "#00FF7F")
+    assert j.accent_fg == "#55FF00"            # accent drawn as text is the accent itself (bright lime on the green glass)
     assert THEMES["ember"].accent_fg == THEMES["ember"].accent
 
 
@@ -41,7 +41,7 @@ def test_accent_title_colour_is_readable_on_jungle():
     old = manager()
     try:
         set_manager(ThemeManager(Appearance(theme="jungle")))
-        assert role_colour("accent").name().upper() == "#00FF7F"
+        assert role_colour("accent").name().upper() == "#55FF00"
         set_manager(ThemeManager(Appearance(theme="ember")))
         assert role_colour("accent").name().upper() == THEMES["ember"].accent.upper()
         from teksql.gui.pages import title_roles
