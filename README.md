@@ -2,7 +2,7 @@
 
 # TekSQL
 
-**Version 0.2.0** · MIT licence · Windows · formerly **TekTribe Oracle Viewer**
+**Version 0.3.0** · MIT licence · Windows · formerly **TekTribe Oracle Viewer**
 
 TekSQL is a free Windows app that **searches your local Chroma SQLite databases**: the Oracle corpus, agent memory
 databases, and any other Chroma database on your PC. Type a word and see every passage that contains it, read the

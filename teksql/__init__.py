@@ -7,7 +7,7 @@ an update check (or switch the start-up check on in Settings).
 
 APP_NAME = "TekSQL"
 APP_FORMER_NAME = "TekTribe Oracle Viewer"
-APP_VERSION = "0.2.0"          # single source of truth: the exe resource and the build spec read this too
+APP_VERSION = "0.3.0"          # single source of truth: the exe resource and the build spec read this too
 APP_USER_MODEL_ID = "TekTribe.TekSQL"     # Windows taskbar identity
 APP_COPYRIGHT = "Copyright (c) 2026 TekTribe / Napištu"
 APP_LICENSE = "MIT"
