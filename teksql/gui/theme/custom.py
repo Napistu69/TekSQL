@@ -36,7 +36,7 @@ def contrast_issues(t: Theme) -> list[str]:
     p = panel_colour(t)
     checks = [("Text on panels", t.text, p, TEXT_MIN), ("Text on the background", t.text, t.base_top, TEXT_MIN),
               ("Secondary text on panels", t.text_dim, p, DIM_MIN), ("Button text", t.action_text, t.action, TEXT_MIN),
-              ("Accent text", t.accent_text, t.accent, TEXT_MIN), ("Accent on panels", t.accent, p, ACCENT_MIN)]
+              ("Accent text", t.accent_text, t.accent, TEXT_MIN), ("Accent on panels", t.accent_fg, p, ACCENT_MIN)]
     return [f"{name}: contrast {contrast(fg, bg):.1f}:1 (wanted {need}:1)" for name, fg, bg, need in checks
             if contrast(fg, bg) < need - 0.01]
 

@@ -51,3 +51,11 @@ def test_accent_title_colour_is_readable_on_jungle():
     finally:
         set_manager(old)
     assert app is not None
+
+
+def test_jungle_accent_text_is_readable_on_glass():
+    """Same check as TekPad: accent used as text on the frosted panels is drawn in accent_fg."""
+    from teksql.gui.theme.colour import contrast
+    from teksql.gui.theme.custom import panel_colour
+    j = THEMES["jungle"]
+    assert contrast(j.accent_fg, panel_colour(j)) >= 3.0

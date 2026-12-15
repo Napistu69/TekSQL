@@ -43,10 +43,15 @@ file is byte-for-byte identical after use.
 | ![Narrow window](docs/shots/narrow.png) | ![Large text](docs/shots/large-text.png) |
 
 ## Install
-**Windows:** download `TekSQL-0.2.0-win64.zip` from the
-[Releases page](https://github.com/Napistu69/TekSQL/releases),
-unzip it anywhere, and double-click `TekSQL.exe` inside the folder. There is no installer. The licence files
-`LICENSE` and `NOTICE` are beside `TekSQL.exe`. The exe isn't code-signed, so Windows SmartScreen may say
+**Windows, two ways** (on the [Releases page](https://github.com/Napistu69/TekSQL/releases), from the next release on):
+- **Installer (recommended):** `TekSQL-<version>-win64-setup.exe`. Installs for you only, no admin rights needed. A newer
+  version installs over the old one in the same place, so your Start-menu and desktop shortcuts keep working.
+- **Portable:** `TekSQL-<version>-win64-portable.zip`. Unzip it anywhere and double-click **`TekSQL.exe`** in the `TekSQL`
+  folder. Keep the folder together.
+- **`SHA256SUMS.txt`** lists the checksum of both files, so you can check a download is complete and unchanged.
+
+(0.2.0 and earlier shipped only as `TekSQL-<version>-win64.zip`.) The licence files `LICENSE` and `NOTICE` are beside
+`TekSQL.exe`. The exe isn't code-signed, so Windows SmartScreen may say
 "unknown publisher": choose *More info*, then *Run anyway*.
 
 **Or run it from the source** (Python 3.12 or newer from python.org):
@@ -131,7 +136,9 @@ newest release? Nothing about you or your databases is sent. A test checks that 
 ## Build it yourself (Windows)
 Double-click `build_windows.bat` (or run `build_windows.ps1 -RunTests`). It builds in
 `%USERPROFILE%\TekTribeTools\build-teksql` and refuses to run inside `C:\TekTribe` or a Proton Drive folder.
-The result is a `TekSQL` folder with `TekSQL.exe` in it, and `LICENSE` and `NOTICE` beside it.
+The result is a `TekSQL` folder with `TekSQL.exe` in it, and `LICENSE` and `NOTICE` beside it, plus in
+`build-teksql\release` the installer, the portable zip and `SHA256SUMS.txt` (the installer needs Inno Setup 6 or 7;
+add `-SkipInstaller` for the zip only).
 
 ## Run the tests
 ```
