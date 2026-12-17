@@ -2,7 +2,7 @@
 
 # TekSQL
 
-**Version 0.3.0** · MIT licence · Windows · formerly **TekTribe Oracle Viewer**
+**Version 0.3.1** · MIT licence · Windows · formerly **TekTribe Oracle Viewer**
 
 TekSQL is a free Windows app that **searches your local Chroma SQLite databases**: the Oracle corpus, agent memory
 databases, and any other Chroma database on your PC. Type a word and see every passage that contains it, read the
@@ -43,7 +43,7 @@ file is byte-for-byte identical after use.
 | ![Narrow window](docs/shots/narrow.png) | ![Large text](docs/shots/large-text.png) |
 
 ## Install
-**Windows, two ways** (on the [Releases page](https://github.com/Napistu69/TekSQL/releases), from the next release on):
+**Windows, two ways** (on the [Releases page](https://github.com/Napistu69/TekSQL/releases)):
 - **Installer (recommended):** `TekSQL-<version>-win64-setup.exe`. Installs for you only, no admin rights needed. A newer
   version installs over the old one in the same place, so your Start-menu and desktop shortcuts keep working.
 - **Portable:** `TekSQL-<version>-win64-portable.zip`. Unzip it anywhere and double-click **`TekSQL.exe`** in the `TekSQL`

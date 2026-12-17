@@ -507,8 +507,8 @@ class AboutPage(QWidget):
         col.addWidget(label("Search and browse your local Chroma databases (the Oracle corpus, agent memory and "
                             "any other chroma.sqlite3) yourself. Read-only: the database is never changed. "
                             "MIT licence, no tracking, no account.", "dim", wrap=True))
-        col.addWidget(label(f"Formerly {APP_FORMER_NAME}. The GitHub project keeps its old name "
-                            f"({GITHUB_REPO}) so old links keep working.", "faint", wrap=True))
+        col.addWidget(label(f"Formerly {APP_FORMER_NAME}. The GitHub project is now "
+                            f"{GITHUB_REPO}; links to the old name still lead there.", "faint", wrap=True))
         v.addWidget(SideBySide(logo if logo.has_image() else AppMark(68, "grid"), col_holder, min_main=300, spacing=20))
         v.addSpacing(px(10))
         v.addWidget(label("THIS COMPUTER", "eyebrow"))
