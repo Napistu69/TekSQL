@@ -2,6 +2,10 @@
 
 All notable changes to TekSQL (formerly TekTribe Oracle Viewer). Versions follow [semantic versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-24
+- Settings → Appearance: clicking a built-in theme preset now clears saved custom colour overrides so the chosen theme takes effect immediately.
+- CI: upgraded GitHub Actions workflow steps off deprecated Node.js 20 majors.
+
 ## [0.3.1] - 2026-12-17
 - About: the note under the old name said the GitHub project keeps its old name, but it was renamed to Napistu69/TekSQL. It now says so; links to the old name still lead there.
 - README: the Installer and portable zip are on the Releases page now (it said "from the next release on").
